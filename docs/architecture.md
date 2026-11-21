@@ -6,8 +6,8 @@
 | --- | --- | --- |
 | `Identity.Domain` | Agregados com invariantes: `User` (status, carimbo de segurança, bloqueio, MFA, códigos de recuperação) e `Session` (gerações de refresh, ociosidade, prazo absoluto, revogação). Também `PasswordResetToken`, `MfaChallenge`, `AuditEvent`. | nada |
 | `Identity.Application` | Casos de uso como handlers de comando e de consulta (CQRS), política de senha, TOTP, códigos de recuperação, trilha de auditoria. Define as portas que a infraestrutura implementa. | Domain, EF Core (abstrações de `DbSet`) |
-| `Identity.Infrastructure` | `IdentityDbContext` (SQL Server, schema `auth`), migrations, travas de linha, emissão/validação de JWT, Data Protection, SMTP, rate limiting no Redis, métricas. | Application |
-| `Identity.Api` | Endpoints mínimos, autenticação JwtBearer e cliente de serviço, CSRF, CORS, cabeçalhos, health checks, OpenTelemetry, CLI. | Infrastructure |
+| `Identity.Infrastructure` | `IdentityDbContext` (SQL Server, schema `auth`), migrations, travas de linha, emissão/validação de JWT, Data Protection, SMTP, rate limiting no Redis, cliente do Siteverify do Turnstile, métricas. | Application |
+| `Identity.Api` | Endpoints mínimos, filtros (rate limit, CSRF, validação com FluentValidation, Turnstile), autenticação JwtBearer e cliente de serviço, CORS, localização por `Accept-Language`, cabeçalhos, health checks, OpenTelemetry, CLI. | Infrastructure |
 
 **CQRS sem mediador.** Cada caso de uso é uma classe `*Handler` injetada diretamente no endpoint. Comandos alteram estado dentro de uma transação; consultas usam `AsNoTracking`. Não há biblioteca de mediação: a separação vem dos tipos, sem uma abstração que não resolveria um problema concreto.
 
@@ -38,14 +38,17 @@ Rotação estrita (todo reuso revoga) derruba usuários legítimos quando a resp
 ## Fluxo de autenticação
 
 ```text
-POST /api/auth/login ──► senha ok? ──► MFA ativo? ──► 200 {status: mfa_required, mfaToken}
+POST /api/auth/login ──► rate limit (Redis) ──► CSRF ──► validação ──► Turnstile (Siteverify) ──► senha ok? ──► MFA ativo? ──► 200 {status: mfa_required, mfaToken}
                      │                 admin sem MFA e obrigatório? ──► 200 {status: mfa_enrollment_required, mfaToken}
                      │                 senão ──► 200 {status: authenticated, accessToken} + cookie de refresh
+                     ├► 429 rate_limited / 503 rate_limit_unavailable (Redis fora) / 400 invalid_request / 400 turnstile_failed / 503 turnstile_unavailable
                      └► falha ──► 401 genérico (mesma resposta para conta inexistente, senha errada, bloqueio, conta desativada)
 POST /api/auth/login/mfa  {mfaToken, code | recoveryCode} ──► sessão com amr [pwd, otp, mfa] ou [pwd, mfa]
 POST /api/auth/login/mfa/enrollment(/confirm)            ──► cadastro do TOTP no primeiro acesso do administrador
 POST /api/auth/refresh (cookie + CSRF)                    ──► rotação
 ```
+
+Os endpoints só delegam ao handler e traduzem o resultado em HTTP. Formato de entrada fica nos validators; estado (credenciais, MFA, autorização, revogação) fica nos handlers e no domínio.
 
 ## Fora de escopo nesta fase
 
