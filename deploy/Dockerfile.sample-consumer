@@ -1,0 +1,16 @@
+# syntax=docker/dockerfile:1.7
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
+WORKDIR /src
+COPY global.json Directory.Build.props Directory.Packages.props .editorconfig ./
+COPY samples/Identity.Sample.ConsumerApi/Identity.Sample.ConsumerApi.csproj samples/Identity.Sample.ConsumerApi/
+RUN dotnet restore samples/Identity.Sample.ConsumerApi/Identity.Sample.ConsumerApi.csproj
+COPY samples/ samples/
+RUN dotnet publish samples/Identity.Sample.ConsumerApi/Identity.Sample.ConsumerApi.csproj --configuration Release --no-restore --output /app /p:UseAppHost=false
+
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
+WORKDIR /app
+ENV ASPNETCORE_HTTP_PORTS=8080
+COPY --from=build /app .
+USER $APP_UID
+EXPOSE 8080
+ENTRYPOINT ["dotnet", "Identity.Sample.ConsumerApi.dll"]

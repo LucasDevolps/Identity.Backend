@@ -1,0 +1,216 @@
+name: ${COMPOSE_PROJECT_NAME:-identity}
+
+x-hardening: &hardening
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: ${SQL_EDITION:-Developer}
+      MSSQL_SA_PASSWORD: ${SQL_SA_PASSWORD:?SQL_SA_PASSWORD is required}
+      MSSQL_MEMORY_LIMIT_MB: ${SQL_MEMORY_LIMIT_MB:-2048}
+    volumes:
+      - sqlserver-data:/var/opt/mssql
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD-SHELL", "SQLCMDPASSWORD=\"$${MSSQL_SA_PASSWORD}\" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -Q 'SELECT 1' -o /dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 40s
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+
+  db-provision:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    entrypoint: ["/opt/mssql-tools18/bin/sqlcmd", "-S", "sqlserver", "-U", "sa", "-C", "-b", "-i", "/provision/provision-database.sql"]
+    environment:
+      SQLCMDPASSWORD: ${SQL_SA_PASSWORD:?SQL_SA_PASSWORD is required}
+      DatabaseName: ${IDENTITY_DATABASE:-Identity}
+      MigratorLogin: ${SQL_MIGRATOR_LOGIN:-identity_migrator}
+      MigratorPassword: ${SQL_MIGRATOR_PASSWORD:?SQL_MIGRATOR_PASSWORD is required}
+      AppLogin: ${SQL_APP_LOGIN:-identity_app}
+      AppPassword: ${SQL_APP_PASSWORD:?SQL_APP_PASSWORD is required}
+    volumes:
+      - ./deploy/sql:/provision:ro
+    networks:
+      - backend
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    restart: "no"
+
+  migrator:
+    image: ${IDENTITY_IMAGE:-identity-backend:local}
+    command: ["migrate"]
+    environment:
+      DOTNET_ENVIRONMENT: Production
+      ConnectionStrings__Migrations: Server=sqlserver,1433;Database=${IDENTITY_DATABASE:-Identity};User ID=${SQL_MIGRATOR_LOGIN:-identity_migrator};Password=${SQL_MIGRATOR_PASSWORD};Encrypt=True;TrustServerCertificate=${SQL_TRUST_SERVER_CERTIFICATE:-False}
+      Migrations__WaitTimeoutSeconds: "180"
+      Migrations__LockTimeoutSeconds: "300"
+    networks:
+      - backend
+    depends_on:
+      db-provision:
+        condition: service_completed_successfully
+    restart: "no"
+    read_only: true
+    <<: *hardening
+
+  identity-api:
+    image: ${IDENTITY_IMAGE:-identity-backend:local}
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      Deployment__Id: ${DEPLOYMENT_ID:?DEPLOYMENT_ID is required}
+      ConnectionStrings__Identity: Server=sqlserver,1433;Database=${IDENTITY_DATABASE:-Identity};User ID=${SQL_APP_LOGIN:-identity_app};Password=${SQL_APP_PASSWORD};Encrypt=True;TrustServerCertificate=${SQL_TRUST_SERVER_CERTIFICATE:-False}
+      ConnectionStrings__Redis: redis:6379,password=${REDIS_PASSWORD},abortConnect=false
+      Jwt__Issuer: ${PUBLIC_BASE_URL:?PUBLIC_BASE_URL is required}
+      Jwt__Audiences__0: ${JWT_AUDIENCE:?JWT_AUDIENCE is required}
+      Jwt__AccessTokenMinutes: ${JWT_ACCESS_TOKEN_MINUTES:-10}
+      Jwt__SigningKey__KeyId: ${JWT_KEY_ID:?JWT_KEY_ID is required}
+      Jwt__SigningKey__PrivateKeyPath: /run/secrets/jwt_signing_key
+      Session__IdleTimeoutMinutes: ${SESSION_IDLE_MINUTES:-720}
+      Session__AbsoluteLifetimeMinutes: ${SESSION_ABSOLUTE_MINUTES:-10080}
+      Session__RefreshReuseGraceSeconds: ${SESSION_REFRESH_GRACE_SECONDS:-20}
+      Mfa__Issuer: ${MFA_ISSUER:-Identity}
+      Mfa__RequiredForAdministrators: ${MFA_REQUIRED_FOR_ADMINISTRATORS:-true}
+      PasswordReset__ResetLinkTemplate: ${APP_PUBLIC_URL:?APP_PUBLIC_URL is required}/reset-password#token={token}
+      PasswordReset__ActivationLinkTemplate: ${APP_PUBLIC_URL}/activate#token={token}
+      PasswordReset__ProductName: ${MFA_ISSUER:-Identity}
+      Smtp__Host: ${SMTP_HOST:-mailpit}
+      Smtp__Port: ${SMTP_PORT:-1025}
+      Smtp__EnableSsl: ${SMTP_ENABLE_SSL:-false}
+      Smtp__UserName: ${SMTP_USER:-}
+      Smtp__Password: ${SMTP_PASSWORD:-}
+      Smtp__From: ${SMTP_FROM:?SMTP_FROM is required}
+      Smtp__FromName: ${MFA_ISSUER:-Identity}
+      Cors__AllowedOrigins__0: ${CORS_ALLOWED_ORIGIN:?CORS_ALLOWED_ORIGIN is required}
+      Cookies__SameSite: ${COOKIE_SAMESITE:-Strict}
+      ReverseProxy__KnownProxies__0: ${EDGE_SUBNET_PREFIX:-10.89.240}.10
+      ReverseProxy__KnownProxies__1: ${EDGE_SUBNET_PREFIX:-10.89.240}.11
+      ServiceClients__Clients__0__Id: sample-consumer
+      ServiceClients__Clients__0__SecretSha256: ${SAMPLE_CLIENT_SECRET_SHA256:?SAMPLE_CLIENT_SECRET_SHA256 is required}
+      RateLimiting__RedisFailureMode: ${RATE_LIMIT_REDIS_FAILURE_MODE:-LocalFallback}
+      DataProtection__RequireCertificate: "true"
+      DataProtection__CertificatePath: /run/secrets/dataprotection_certificate
+      DataProtection__CertificatePassword: ${DATA_PROTECTION_CERT_PASSWORD:?DATA_PROTECTION_CERT_PASSWORD is required}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_SERVICE_NAME: identity-backend
+    secrets:
+      - jwt_signing_key
+      - dataprotection_certificate
+    networks:
+      - backend
+      - edge
+    depends_on:
+      migrator:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    <<: *hardening
+
+  redis:
+    image: redis:8.2-alpine
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?REDIS_PASSWORD is required}", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "volatile-ttl"]
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports:
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
+    networks:
+      - backend
+      - edge
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+
+  proxy:
+    image: caddy:2.10-alpine
+    ports:
+      - "127.0.0.1:${HTTPS_PORT:-8443}:8443"
+    volumes:
+      - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    networks:
+      edge:
+        ipv4_address: ${EDGE_SUBNET_PREFIX:-10.89.240}.10
+    depends_on:
+      identity-api:
+        condition: service_healthy
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+
+  sample-consumer:
+    profiles: ["sample"]
+    image: identity-sample-consumer:local
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.sample-consumer
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      IdentityProvider__MetadataAddress: http://identity-api:8080/.well-known/identity-configuration
+      IdentityProvider__RequireHttpsMetadata: "false"
+      IdentityProvider__Issuer: ${PUBLIC_BASE_URL}
+      IdentityProvider__Audience: ${JWT_AUDIENCE}
+      IdentityProvider__SessionValidationUrl: http://identity-api:8081/internal/sessions/validate
+      IdentityProvider__ClientId: sample-consumer
+      IdentityProvider__ClientSecret: ${SAMPLE_CLIENT_SECRET:?SAMPLE_CLIENT_SECRET is required}
+    ports:
+      - "127.0.0.1:${SAMPLE_CONSUMER_PORT:-8090}:8080"
+    networks:
+      - backend
+      - edge
+    depends_on:
+      identity-api:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+    <<: *hardening
+
+networks:
+  backend:
+    internal: true
+  edge:
+    ipam:
+      config:
+        - subnet: ${EDGE_SUBNET_PREFIX:-10.89.240}.0/24
+
+secrets:
+  jwt_signing_key:
+    file: ${JWT_SIGNING_KEY_FILE:-./secrets/jwt-signing-key.pem}
+  dataprotection_certificate:
+    file: ${DATA_PROTECTION_CERT_FILE:-./secrets/dataprotection.pfx}
+
+volumes:
+  sqlserver-data:
+  caddy-data:

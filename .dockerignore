@@ -1,0 +1,14 @@
+**/bin
+**/obj
+**/TestResults
+.git
+.github
+.vs
+.vscode
+coverage
+coverage-report
+secrets
+.env
+docs
+tests
+*.md
