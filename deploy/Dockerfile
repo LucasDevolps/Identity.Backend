@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
-COPY global.json Directory.Build.props Directory.Packages.props .editorconfig ./
+COPY global.json Directory.Build.props Directory.Build.targets Directory.Packages.props .editorconfig ./
 COPY src/Identity.Domain/Identity.Domain.csproj src/Identity.Domain/
 COPY src/Identity.Application/Identity.Application.csproj src/Identity.Application/
 COPY src/Identity.Infrastructure/Identity.Infrastructure.csproj src/Identity.Infrastructure/
