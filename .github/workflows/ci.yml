@@ -104,7 +104,7 @@ jobs:
       - name: Restart on the already migrated database
         run: |
           docker compose up -d --force-recreate migrator identity-api
-          test "$(docker compose wait migrator)" = "0"
+          test "$(docker inspect --format '{{.State.ExitCode}}' "$(docker compose ps -aq migrator)")" = "0"
           bash deploy/scripts/wait-healthy.sh identity-api 300
           docker compose logs migrator | tee migrator-second.log
           grep -q "Database already up to date" migrator-second.log
