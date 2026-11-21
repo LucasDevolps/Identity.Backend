@@ -17,7 +17,7 @@ public static class AdminEndpoints
             TypedResults.Ok(await handler.HandleAsync(new ListUsersQuery(page ?? 1, pageSize ?? 25, search), cancellationToken)));
 
         group.MapGet("/{id:guid}", async (Guid id, GetUserHandler handler, CancellationToken cancellationToken) =>
-            await handler.HandleAsync(id, cancellationToken) is { } user ? Results.Ok(user) : Problems.Create(StatusCodes.Status404NotFound, "Not found.", "not_found"));
+            await handler.HandleAsync(id, cancellationToken) is { } user ? Results.Ok(user) : Problems.NotFound());
 
         group.MapPost("/", async (CreateUserRequest request, CreateUserHandler handler, HttpContext http, CancellationToken cancellationToken) =>
         {

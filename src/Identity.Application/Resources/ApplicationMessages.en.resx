@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="EmailResetSubject" xml:space="preserve">
+    <value>{0}: password reset</value>
+  </data>
+  <data name="EmailResetBody" xml:space="preserve">
+    <value>We received a request to reset your password.
+
+Open the link below within {1} minutes:
+{0}
+
+If you did not make this request, ignore this message. Your current password still works.</value>
+  </data>
+  <data name="EmailActivationSubject" xml:space="preserve">
+    <value>{0}: activate your account</value>
+  </data>
+  <data name="EmailActivationBody" xml:space="preserve">
+    <value>An account was created for you.
+
+Set your password with the link below within {1} hours:
+{0}
+
+If you were not expecting this message, ignore it.</value>
+  </data>
+  <data name="EmailPasswordChangedSubject" xml:space="preserve">
+    <value>{0}: password changed</value>
+  </data>
+  <data name="EmailPasswordChangedBody" xml:space="preserve">
+    <value>The password of your account was changed and every session was ended.
+
+If it was not you, request a password reset immediately and contact the administrator.</value>
+  </data>
+</root>

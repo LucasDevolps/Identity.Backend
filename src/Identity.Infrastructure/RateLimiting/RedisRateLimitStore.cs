@@ -1,3 +1,5 @@
+using Identity.Application.Localization;
+using Identity.Infrastructure.Resources;
 using Identity.Infrastructure.Telemetry;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -11,6 +13,7 @@ public sealed class RedisRateLimitStore(
     IOptions<RateLimitingOptions> options,
     IOptions<Security.DeploymentOptions> deployment,
     IdentityTelemetry telemetry,
+    OperatorLocale locale,
     ILogger<RedisRateLimitStore> logger) : IRateLimitStore
 {
     private const string Script = """
@@ -39,7 +42,7 @@ public sealed class RedisRateLimitStore(
         catch (Exception exception) when (exception is RedisException or TimeoutException or ObjectDisposedException)
         {
             telemetry.RateLimitStoreFailure(policy);
-            logger.LogWarning("Redis rate limit store unavailable ({ExceptionType}); applying {FailureMode}.", exception.GetType().Name, options.Value.RedisFailureMode);
+            logger.LogOperator(locale, LogLevel.Warning, InfrastructureMessages.ResourceManager, nameof(InfrastructureMessages.LogRateLimitStoreUnavailable), exception.GetType().Name, policy, options.Value.RedisFailureMode);
             return options.Value.RedisFailureMode switch
             {
                 RedisFailureMode.FailClosed => new RateLimitDecision(false, TimeSpan.FromSeconds(30), true),

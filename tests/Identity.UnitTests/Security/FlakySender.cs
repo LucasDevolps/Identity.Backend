@@ -5,7 +5,7 @@ namespace Identity.UnitTests.Security;
 
 internal sealed class FlakySender : IEmailSender
 {
-    public ConcurrentQueue<string> Delivered { get; } = new();
+    public ConcurrentQueue<EmailMessage> Delivered { get; } = new();
 
     public Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
     {
@@ -14,7 +14,15 @@ internal sealed class FlakySender : IEmailSender
             throw new InvalidOperationException("smtp down");
         }
 
-        Delivered.Enqueue(message.To);
+        Delivered.Enqueue(message);
         return Task.CompletedTask;
+    }
+
+    public async Task WaitForAsync(int count)
+    {
+        for (var attempt = 0; attempt < 200 && Delivered.Count < count; attempt++)
+        {
+            await Task.Delay(20);
+        }
     }
 }

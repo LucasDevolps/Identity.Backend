@@ -1,7 +1,10 @@
+using Identity.Api.Resources;
 using Identity.Application;
 using Identity.Application.Abstractions;
 using Identity.Application.Common;
 using Identity.Application.Features.Administration;
+using Identity.Application.Localization;
+using Identity.Application.Services;
 using Identity.Infrastructure;
 using Microsoft.Extensions.Options;
 
@@ -13,18 +16,28 @@ public static class BootstrapAdminCommand
     {
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentNullException.ThrowIfNull(output);
+        var locale = OperatorLocale.FromName(builder.Configuration[OperatorLocale.ConfigurationKey]);
         var email = Option(args, "--email");
-        var displayName = Option(args, "--display-name") ?? "Administrator";
+        var displayName = Option(args, "--display-name") ?? locale.Text(ApiMessages.ResourceManager, nameof(ApiMessages.CliBootstrapDefaultDisplayName));
+        var cultureName = Option(args, "--culture");
         var printLink = args.Contains("--print-link", StringComparer.Ordinal);
         if (string.IsNullOrWhiteSpace(email))
         {
-            await output.WriteLineAsync("Usage: bootstrap-admin --email <address> [--display-name <name>] [--print-link]");
+            await output.WriteLineAsync(locale.Text(ApiMessages.ResourceManager, nameof(ApiMessages.CliBootstrapUsage)));
             return 2;
         }
 
+        if (cultureName is not null && !SupportedCultures.TryResolve(cultureName, out _))
+        {
+            await output.WriteLineAsync(locale.Format(ApiMessages.ResourceManager, nameof(ApiMessages.CliUnsupportedCulture), cultureName));
+            return 2;
+        }
+
+        var emailCulture = cultureName is null ? locale.Culture : SupportedCultures.ResolveOrDefault(cultureName);
+        builder.Services.AddSingleton(locale);
         builder.Services.AddMetrics();
         builder.Services.AddSingleton(TimeProvider.System);
-        builder.Services.AddSingleton<IRequestContext, CliRequestContext>();
+        builder.Services.AddSingleton<IRequestContext>(new CliRequestContext(emailCulture.Name));
         builder.Services.AddIdentityApplication();
         builder.Services.AddIdentityPersistence();
         builder.Services.AddIdentityEmail(backgroundDispatch: false);
@@ -36,13 +49,13 @@ public static class BootstrapAdminCommand
         if (!result.Succeeded)
         {
             await output.WriteLineAsync(result.Error == ErrorCodes.AdministratorExists
-                ? "An administrator already exists. Use the administration API or the password recovery flow instead."
-                : $"Bootstrap failed: {result.Error} {string.Join(", ", result.Details)}");
+                ? locale.Text(ApiMessages.ResourceManager, nameof(ApiMessages.CliAdministratorExists))
+                : locale.Format(ApiMessages.ResourceManager, nameof(ApiMessages.CliBootstrapFailed), result.Error, string.Join(", ", result.Details)));
             return 3;
         }
 
         var created = result.Value!;
-        await output.WriteLineAsync($"Administrator {created.UserId} created without a password. The activation link expires at {created.ExpiresAt:O}.");
+        await output.WriteLineAsync(locale.Format(ApiMessages.ResourceManager, nameof(ApiMessages.CliAdministratorCreated), created.UserId, created.ExpiresAt));
         if (printLink)
         {
             await output.WriteLineAsync(created.ActivationLink);
@@ -51,13 +64,14 @@ public static class BootstrapAdminCommand
 
         try
         {
-            await scope.ServiceProvider.GetRequiredService<IEmailSender>().SendAsync(created.ActivationMessage, cancellationToken);
-            await output.WriteLineAsync("The activation link was sent to the administrator e-mail address.");
+            var message = scope.ServiceProvider.GetRequiredService<EmailComposer>().Compose(created.ActivationEmail);
+            await scope.ServiceProvider.GetRequiredService<IEmailSender>().SendAsync(message, cancellationToken);
+            await output.WriteLineAsync(locale.Text(ApiMessages.ResourceManager, nameof(ApiMessages.CliActivationSent)));
             return 0;
         }
         catch (Exception exception) when (exception is OptionsValidationException or InvalidOperationException or System.Net.Mail.SmtpException)
         {
-            await output.WriteLineAsync($"The activation e-mail could not be sent ({exception.GetType().Name}). Fix the SMTP settings and use POST /api/auth/password/forgot for this address.");
+            await output.WriteLineAsync(locale.Format(ApiMessages.ResourceManager, nameof(ApiMessages.CliActivationFailed), exception.GetType().Name));
             return 4;
         }
     }

@@ -1,9 +1,11 @@
 using System.Security.Cryptography.X509Certificates;
 using System.Text.RegularExpressions;
 using Identity.Application.Abstractions;
+using Identity.Application.Localization;
 using Identity.Infrastructure.Email;
 using Identity.Infrastructure.Persistence;
 using Identity.Infrastructure.RateLimiting;
+using Identity.Infrastructure.Resources;
 using Identity.Infrastructure.Security;
 using Identity.Infrastructure.Telemetry;
 using Microsoft.AspNetCore.DataProtection;
@@ -22,13 +24,14 @@ public static partial class DependencyInjection
 
     public static IServiceCollection AddIdentityPersistence(this IServiceCollection services)
     {
+        services.AddOperatorLocale();
         services.AddDbContext<IdentityDbContext>((provider, options) => options.UseSqlServer(
             RequiredConnectionString(provider, IdentityConnectionName),
             sql => sql.MigrationsHistoryTable(IdentityDbContext.MigrationsHistoryTable, IdentityDbContext.Schema).CommandTimeout(30)));
         services.AddScoped<IIdentityDbContext>(provider => provider.GetRequiredService<IdentityDbContext>());
         services.AddOptions<DeploymentOptions>()
             .BindConfiguration(DeploymentOptions.SectionName)
-            .Validate(o => DeploymentIdPattern().IsMatch(o.Id), "Deployment:Id is required and must match ^[a-z0-9][a-z0-9-]{1,39}$.")
+            .ValidateLocalized(o => DeploymentIdPattern().IsMatch(o.Id), InfrastructureMessages.ResourceManager, nameof(InfrastructureMessages.OptionsDeploymentId))
             .ValidateOnStart();
         services.AddSingleton<IdentityTelemetry>();
         services.AddSingleton<ISecurityTelemetry>(provider => provider.GetRequiredService<IdentityTelemetry>());
@@ -37,15 +40,16 @@ public static partial class DependencyInjection
 
     public static IServiceCollection AddIdentitySecurity(this IServiceCollection services, IConfiguration configuration)
     {
+        services.AddOperatorLocale();
         services.AddOptions<JwtOptions>().BindConfiguration(JwtOptions.SectionName).ValidateOnStart();
         services.AddSingleton<IValidateOptions<JwtOptions>, JwtOptionsValidator>();
-        services.AddSingleton(provider => SigningKeyStore.Load(provider.GetRequiredService<IOptions<JwtOptions>>().Value));
+        services.AddSingleton(provider => SigningKeyStore.Load(provider.GetRequiredService<IOptions<JwtOptions>>().Value, provider.GetRequiredService<OperatorLocale>().Culture));
         services.AddSingleton<IAccessTokenIssuer, JwtAccessTokenIssuer>();
         services.AddSingleton<IAccessTokenReader, JwtAccessTokenReader>();
 
         services.AddOptions<PasswordHashingOptions>()
             .BindConfiguration(PasswordHashingOptions.SectionName)
-            .Validate(o => o.Iterations >= PasswordHashingOptions.MinimumIterations, "PasswordHashing:Iterations must be at least 100000.")
+            .ValidateLocalized(o => o.Iterations >= PasswordHashingOptions.MinimumIterations, InfrastructureMessages.ResourceManager, nameof(InfrastructureMessages.OptionsPasswordHashingIterations))
             .ValidateOnStart();
         services.AddSingleton<IPasswordHashing, PasswordHashing>();
 
@@ -54,7 +58,7 @@ public static partial class DependencyInjection
             .Configure<IOptions<DeploymentOptions>>((options, deployment) => options.ApplicationDiscriminator = $"identity:{deployment.Value.Id}");
         services.AddOptions<DataProtectionCertificateOptions>()
             .BindConfiguration(DataProtectionCertificateOptions.SectionName)
-            .Validate(o => !o.RequireCertificate || !string.IsNullOrWhiteSpace(o.CertificatePath), "DataProtection:CertificatePath is required when DataProtection:RequireCertificate is true.")
+            .ValidateLocalized(o => !o.RequireCertificate || !string.IsNullOrWhiteSpace(o.CertificatePath), InfrastructureMessages.ResourceManager, nameof(InfrastructureMessages.OptionsDataProtectionCertificate))
             .ValidateOnStart();
         var certificate = configuration.GetSection(DataProtectionCertificateOptions.SectionName).Get<DataProtectionCertificateOptions>();
         if (!string.IsNullOrWhiteSpace(certificate?.CertificatePath))
@@ -71,7 +75,7 @@ public static partial class DependencyInjection
     {
         services.AddOptions<SmtpOptions>()
             .BindConfiguration(SmtpOptions.SectionName)
-            .Validate(o => !string.IsNullOrWhiteSpace(o.Host) && !string.IsNullOrWhiteSpace(o.From), "Smtp:Host and Smtp:From are required.")
+            .ValidateLocalized(o => !string.IsNullOrWhiteSpace(o.Host) && !string.IsNullOrWhiteSpace(o.From), InfrastructureMessages.ResourceManager, nameof(InfrastructureMessages.OptionsSmtpRequired))
             .ValidateOnStart();
         services.AddSingleton<IEmailSender, SmtpEmailSender>();
         services.AddSingleton<EmailDispatcher>();
@@ -95,7 +99,7 @@ public static partial class DependencyInjection
                     options.Policies.TryAdd(name, new RateLimitPolicyOptions { PermitLimit = limit, WindowSeconds = window });
                 }
             })
-            .Validate(o => o.Policies.Values.All(p => p.PermitLimit is >= 1 and <= 100_000 && p.WindowSeconds is >= 1 and <= 86_400), "RateLimiting policies need PermitLimit 1-100000 and WindowSeconds 1-86400.")
+            .ValidateLocalized(o => o.Policies.Values.All(p => p.PermitLimit is >= 1 and <= 100_000 && p.WindowSeconds is >= 1 and <= 86_400), InfrastructureMessages.ResourceManager, nameof(InfrastructureMessages.OptionsRateLimitingPolicies))
             .ValidateOnStart();
         services.AddSingleton<MemoryRateLimitStore>();
         services.AddSingleton<IConnectionMultiplexer>(provider =>
@@ -121,7 +125,7 @@ public static partial class DependencyInjection
     public static string RequiredConnectionString(IServiceProvider provider, string name) =>
         provider.GetRequiredService<IConfiguration>().GetConnectionString(name) is { Length: > 0 } value
             ? value
-            : throw new InvalidOperationException($"ConnectionStrings:{name} is required.");
+            : throw new InvalidOperationException(provider.GetRequiredService<OperatorLocale>().Format(InfrastructureMessages.ResourceManager, nameof(InfrastructureMessages.ConnectionStringRequired), name));
 
     [GeneratedRegex("^[a-z0-9][a-z0-9-]{1,39}$", RegexOptions.CultureInvariant)]
     private static partial Regex DeploymentIdPattern();

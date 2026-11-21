@@ -1,9 +1,11 @@
 using System.Net.Http.Headers;
 using System.Security.Claims;
 using System.Security.Cryptography;
-using System.Text;
 using System.Text.Encodings.Web;
+using System.Text;
 using Identity.Api.Hosting;
+using Identity.Api.Resources;
+using Identity.Application.Localization;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
 
@@ -13,7 +15,8 @@ public sealed class ServiceClientAuthenticationHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
     ILoggerFactory logger,
     UrlEncoder encoder,
-    IOptions<ServiceClientsSettings> clients)
+    IOptions<ServiceClientsSettings> clients,
+    OperatorLocale locale)
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
@@ -32,13 +35,13 @@ public sealed class ServiceClientAuthenticationHandler(
         }
         catch (FormatException)
         {
-            return Task.FromResult(AuthenticateResult.Fail("Malformed credentials."));
+            return Task.FromResult(AuthenticateResult.Fail(locale.Text(ApiMessages.ResourceManager, nameof(ApiMessages.AuthMalformedServiceCredentials))));
         }
 
         var separator = decoded.IndexOf(':', StringComparison.Ordinal);
         if (separator <= 0)
         {
-            return Task.FromResult(AuthenticateResult.Fail("Malformed credentials."));
+            return Task.FromResult(AuthenticateResult.Fail(locale.Text(ApiMessages.ResourceManager, nameof(ApiMessages.AuthMalformedServiceCredentials))));
         }
 
         var clientId = decoded[..separator];
@@ -47,7 +50,7 @@ public sealed class ServiceClientAuthenticationHandler(
         var expected = match is null ? new byte[32] : TryDecodeHex(match.SecretSha256);
         if (match is null | !CryptographicOperations.FixedTimeEquals(presented, expected))
         {
-            return Task.FromResult(AuthenticateResult.Fail("Invalid service credentials."));
+            return Task.FromResult(AuthenticateResult.Fail(locale.Text(ApiMessages.ResourceManager, nameof(ApiMessages.AuthInvalidServiceCredentials))));
         }
 
         var identity = new ClaimsIdentity([new Claim(ServiceClientDefaults.ClientIdClaim, clientId)], ServiceClientDefaults.Scheme, ServiceClientDefaults.ClientIdClaim, null);

@@ -1,18 +1,20 @@
-using Identity.Infrastructure;
+using Identity.Api.Resources;
+using Identity.Application.Localization;
 using Identity.Infrastructure.RateLimiting;
+using Identity.Infrastructure;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 using StackExchange.Redis;
 
 namespace Identity.Api.Hosting;
 
-public sealed class RedisHealthCheck(IServiceProvider services, IOptions<RateLimitingOptions> options) : IHealthCheck
+public sealed class RedisHealthCheck(IServiceProvider services, IOptions<RateLimitingOptions> options, OperatorLocale locale) : IHealthCheck
 {
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
     {
         if (!DependencyInjection.HasRedis(services))
         {
-            return HealthCheckResult.Degraded("Redis is not configured; rate limits are local to this instance.");
+            return HealthCheckResult.Degraded(locale.Text(ApiMessages.ResourceManager, nameof(ApiMessages.HealthRateLimitingDisabled)));
         }
 
         try
@@ -23,8 +25,8 @@ public sealed class RedisHealthCheck(IServiceProvider services, IOptions<RateLim
         catch (Exception exception) when (exception is RedisException or TimeoutException)
         {
             return options.Value.RedisFailureMode == RedisFailureMode.FailClosed
-                ? HealthCheckResult.Unhealthy("Redis is unavailable and the failure mode is FailClosed.")
-                : HealthCheckResult.Degraded($"Redis is unavailable; applying {options.Value.RedisFailureMode}.");
+                ? HealthCheckResult.Unhealthy(locale.Text(ApiMessages.ResourceManager, nameof(ApiMessages.HealthRedisUnavailable)))
+                : HealthCheckResult.Degraded(locale.Text(ApiMessages.ResourceManager, nameof(ApiMessages.HealthRedisUnavailable)));
         }
     }
 }

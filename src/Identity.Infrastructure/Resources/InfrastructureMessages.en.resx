@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="LogEmailQueueFull" xml:space="preserve">
+    <value>The e-mail queue is full; a message was dropped.</value>
+  </data>
+  <data name="LogEmailDeliveryFailed" xml:space="preserve">
+    <value>E-mail delivery failed ({ExceptionType}).</value>
+  </data>
+  <data name="LogEmailDispatcherStopped" xml:space="preserve">
+    <value>E-mail dispatcher stopped.</value>
+  </data>
+  <data name="LogCleanupRemoved" xml:space="preserve">
+    <value>Removed {Count} expired session and token rows.</value>
+  </data>
+  <data name="LogCleanupFailed" xml:space="preserve">
+    <value>Cleanup of expired rows failed ({ExceptionType}).</value>
+  </data>
+  <data name="LogMigrationFinished" xml:space="preserve">
+    <value>Database migration finished. Applied {AppliedCount} migration(s); {AlreadyCount} were already applied.</value>
+  </data>
+  <data name="LogMigrationApplied" xml:space="preserve">
+    <value>Applied migration {Migration}.</value>
+  </data>
+  <data name="LogSqlNotReady" xml:space="preserve">
+    <value>SQL Server is not ready yet (attempt {Attempt}, error {ErrorNumber}). Retrying.</value>
+  </data>
+  <data name="LogRateLimitStoreUnavailable" xml:space="preserve">
+    <value>The Redis rate limit store is unavailable ({ExceptionType}); policy {Policy} applies {FailureMode}.</value>
+  </data>
+  <data name="LogSecurityEvent" xml:space="preserve">
+    <value>Security event {EventType} with outcome {Outcome} for user {UserId} and session {SessionId}.</value>
+  </data>
+  <data name="LogTurnstileRejected" xml:space="preserve">
+    <value>Turnstile rejected the challenge ({Reason}).</value>
+  </data>
+  <data name="LogTurnstileUnavailable" xml:space="preserve">
+    <value>The Turnstile challenge could not be validated ({Reason}).</value>
+  </data>
+  <data name="LogTurnstileTestKeys" xml:space="preserve">
+    <value>Turnstile is using the Cloudflare test keys (Turnstile:AllowTestKeys=true). Never use this configuration in real production.</value>
+  </data>
+  <data name="MigrationTargetMissing" xml:space="preserve">
+    <value>The requested target migration does not exist.</value>
+  </data>
+  <data name="MigrationsStillPending" xml:space="preserve">
+    <value>Migrations are still pending after the migration run.</value>
+  </data>
+  <data name="MigrationLockHeld" xml:space="preserve">
+    <value>Another migration run holds the migration lock.</value>
+  </data>
+  <data name="ConnectionStringRequired" xml:space="preserve">
+    <value>ConnectionStrings:{0} is required.</value>
+  </data>
+  <data name="OptionsDeploymentId" xml:space="preserve">
+    <value>Deployment:Id is required and must match ^[a-z0-9][a-z0-9-]{1,39}$.</value>
+  </data>
+  <data name="OptionsPasswordHashingIterations" xml:space="preserve">
+    <value>PasswordHashing:Iterations must be at least 100000.</value>
+  </data>
+  <data name="OptionsDataProtectionCertificate" xml:space="preserve">
+    <value>DataProtection:CertificatePath is required when DataProtection:RequireCertificate is true.</value>
+  </data>
+  <data name="OptionsSmtpRequired" xml:space="preserve">
+    <value>Smtp:Host and Smtp:From are required.</value>
+  </data>
+  <data name="OptionsRateLimitingPolicies" xml:space="preserve">
+    <value>RateLimiting policies need PermitLimit 1-100000 and WindowSeconds 1-86400.</value>
+  </data>
+  <data name="OptionsRateLimitingLocalFallback" xml:space="preserve">
+    <value>RateLimiting:RedisFailureMode=LocalFallback is no longer supported: Redis is the only counter store. Use FailClosed or FailOpen.</value>
+  </data>
+  <data name="OptionsRateLimitingLoginFailOpen" xml:space="preserve">
+    <value>The login policy always fails closed when Redis is unavailable; FailOpen is not allowed for it.</value>
+  </data>
+  <data name="OptionsRateLimitingRedisRequired" xml:space="preserve">
+    <value>ConnectionStrings:Redis is required when RateLimiting:Enabled is true.</value>
+  </data>
+  <data name="OptionsRateLimitingPartitionKey" xml:space="preserve">
+    <value>RateLimiting:PartitionKey needs at least 32 characters and is required in Production.</value>
+  </data>
+  <data name="OptionsLocalizationCulture" xml:space="preserve">
+    <value>Localization:DefaultCulture must be pt-BR or en.</value>
+  </data>
+  <data name="OptionsTurnstileSecret" xml:space="preserve">
+    <value>Turnstile:SecretKey (or a readable file in Turnstile:SecretKeyPath) is required when Turnstile:Enabled is true.</value>
+  </data>
+  <data name="OptionsTurnstileUrl" xml:space="preserve">
+    <value>Turnstile:SiteverifyUrl must be an absolute HTTPS URL (HTTP only outside Production).</value>
+  </data>
+  <data name="OptionsTurnstileTimeout" xml:space="preserve">
+    <value>Turnstile:TimeoutSeconds must be between 1 and 30.</value>
+  </data>
+  <data name="OptionsTurnstileRequiredInProduction" xml:space="preserve">
+    <value>Turnstile:Enabled must be true in Production.</value>
+  </data>
+  <data name="OptionsTurnstileTestKeyInProduction" xml:space="preserve">
+    <value>The Cloudflare test keys are not accepted in Production without Turnstile:AllowTestKeys=true.</value>
+  </data>
+  <data name="OptionsTurnstileExpectationsInProduction" xml:space="preserve">
+    <value>In Production, Turnstile:ExpectedAction and Turnstile:ExpectedHostnames are required.</value>
+  </data>
+  <data name="JwtIssuer" xml:space="preserve">
+    <value>Jwt:Issuer must be an absolute URI.</value>
+  </data>
+  <data name="JwtAudiences" xml:space="preserve">
+    <value>Jwt:Audiences needs at least one non-empty audience.</value>
+  </data>
+  <data name="JwtAccessTokenMinutes" xml:space="preserve">
+    <value>Jwt:AccessTokenMinutes must be between 1 and 60.</value>
+  </data>
+  <data name="JwtClockSkew" xml:space="preserve">
+    <value>Jwt:ClockSkewSeconds must be between 0 and 300.</value>
+  </data>
+  <data name="SigningKeyIdRequired" xml:space="preserve">
+    <value>Jwt:SigningKey:KeyId is required.</value>
+  </data>
+  <data name="SigningKeyDuplicateId" xml:space="preserve">
+    <value>Every Jwt:AdditionalPublicKeys entry needs a unique KeyId.</value>
+  </data>
+  <data name="SigningKeyPemRequired" xml:space="preserve">
+    <value>{0} needs a PEM file path or an inline PEM value.</value>
+  </data>
+  <data name="SigningKeyFileMissing" xml:space="preserve">
+    <value>{0}: the configured key file does not exist.</value>
+  </data>
+  <data name="SigningKeyUnsupported" xml:space="preserve">
+    <value>Jwt:SigningKey is not a supported RSA or EC private key.</value>
+  </data>
+  <data name="SigningKeyNotPem" xml:space="preserve">
+    <value>Jwt:SigningKey must be a PEM encoded private key.</value>
+  </data>
+  <data name="AdditionalKeyNotPublic" xml:space="preserve">
+    <value>The additional key {0} must be a PEM encoded public key.</value>
+  </data>
+  <data name="AdditionalKeyUnsupported" xml:space="preserve">
+    <value>The additional key {0} is not a supported RSA or EC public key.</value>
+  </data>
+  <data name="RsaKeyTooSmall" xml:space="preserve">
+    <value>RSA signing keys must have at least 2048 bits.</value>
+  </data>
+  <data name="EcKeyCurve" xml:space="preserve">
+    <value>EC signing keys must use the P-256 curve (ES256).</value>
+  </data>
+</root>

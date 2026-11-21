@@ -8,7 +8,7 @@ namespace Identity.Application.Features.Administration;
 public sealed class CreateUserHandler(
     IIdentityDbContext db,
     UserProvisioning provisioning,
-    PasswordLinks links,
+    IRequestContext request,
     IEmailDispatcher email,
     AuditTrail audit,
     TimeProvider clock)
@@ -33,7 +33,7 @@ public sealed class CreateUserHandler(
             return Result.Failure<CreatedUser>(ErrorCodes.EmailInUse);
         }
 
-        email.Enqueue(links.ActivationEmail(user.Email, link));
+        email.Enqueue(new EmailRequest(user.Email, EmailTemplate.AccountActivation, request.Culture, link));
         return Result.Success(new CreatedUser(user.Id, user.Email));
     }
 }

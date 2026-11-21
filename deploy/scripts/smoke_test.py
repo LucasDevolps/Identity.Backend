@@ -120,7 +120,7 @@ def main():
 
     bootstrap = subprocess.run(["docker", "compose", "run", "--rm", "--no-deps", "identity-api", "bootstrap-admin", "--email", args.admin_email, "--display-name", "Smoke Admin"], text=True, capture_output=True)
     expect(bootstrap.returncode != 3, "database is empty (the smoke test needs a fresh stack: docker compose down -v)")
-    expect(bootstrap.returncode == 0 and "sent to the administrator" in bootstrap.stdout, "bootstrap-admin created the first administrator and sent the activation e-mail")
+    expect(bootstrap.returncode == 0 and "foi enviado" in bootstrap.stdout, "bootstrap-admin created the first administrator and sent the activation e-mail")
     second = subprocess.run(["docker", "compose", "run", "--rm", "--no-deps", "identity-api", "bootstrap-admin", "--email", "other@cliente-exemplo.invalid"], text=True, capture_output=True)
     expect(second.returncode == 3, "bootstrap-admin refuses to run when an administrator exists")
     activation = mail_token(args.mailpit, args.admin_email, "ative", seen)

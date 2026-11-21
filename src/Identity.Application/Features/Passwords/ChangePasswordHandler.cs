@@ -13,7 +13,7 @@ public sealed class ChangePasswordHandler(
     IPasswordHashing hashing,
     PasswordPolicy policy,
     SessionRevoker revoker,
-    PasswordLinks links,
+    IRequestContext request,
     IEmailDispatcher email,
     AuditTrail audit,
     TimeProvider clock)
@@ -39,7 +39,7 @@ public sealed class ChangePasswordHandler(
                 var errors = policy.Validate(command.NewPassword, EmailAddress.Create(user.Email)).ToList();
                 if (string.Equals(command.NewPassword, command.CurrentPassword, StringComparison.Ordinal))
                 {
-                    errors.Add("password_unchanged");
+                    errors.Add(PasswordPolicy.Unchanged);
                 }
 
                 if (errors.Count > 0)
@@ -58,7 +58,7 @@ public sealed class ChangePasswordHandler(
         if (result.Succeeded)
         {
             var address = await db.Users.AsNoTracking().Where(u => u.Id == command.UserId).Select(u => u.Email).SingleAsync(cancellationToken);
-            email.Enqueue(links.PasswordChangedEmail(address));
+            email.Enqueue(new EmailRequest(address, EmailTemplate.PasswordChanged, request.Culture));
         }
 
         return result;

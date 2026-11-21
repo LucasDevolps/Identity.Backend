@@ -1,3 +1,5 @@
+using Identity.Api.Resources;
+
 namespace Identity.Api.Hosting;
 
 public sealed class CookieSettings
@@ -20,20 +22,20 @@ public sealed class CookieSettings
         {
             if (string.IsNullOrWhiteSpace(name))
             {
-                error = "Cookie names are required.";
+                error = ApiMessages.OptionsCookieNamesRequired;
                 return false;
             }
 
             if (name.StartsWith("__Host-", StringComparison.Ordinal) && (Path != "/" || !string.IsNullOrEmpty(Domain)))
             {
-                error = "__Host- cookies require Path=/ and no Domain.";
+                error = ApiMessages.OptionsCookieHostPrefix;
                 return false;
             }
         }
 
         if (SameSite == SameSiteMode.None || SameSite == SameSiteMode.Unspecified)
         {
-            error = "Cookies:SameSite must be Strict or Lax.";
+            error = ApiMessages.OptionsCookieSameSite;
             return false;
         }
 

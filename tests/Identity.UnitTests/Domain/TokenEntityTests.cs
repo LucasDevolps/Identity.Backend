@@ -2,6 +2,7 @@ using Identity.Domain;
 using Identity.Domain.Auditing;
 using Identity.Domain.Mfa;
 using Identity.Domain.Recovery;
+using Identity.UnitTests.Builders;
 
 namespace Identity.UnitTests.Domain;
 

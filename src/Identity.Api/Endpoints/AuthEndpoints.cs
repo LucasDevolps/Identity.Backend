@@ -1,18 +1,19 @@
 using Identity.Api.Hosting;
 using Identity.Api.Http;
+using Identity.Api.Resources;
 using Identity.Application.Features.Authentication;
 using Identity.Application.Features.Passwords;
 using Identity.Application.Features.Queries;
 using Identity.Application.Services;
 using Identity.Infrastructure.RateLimiting;
+using Identity.Application.Common;
 using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.Extensions.Options;
 
 namespace Identity.Api.Endpoints;
 
 public static class AuthEndpoints
 {
-    public const string ForgotPasswordMessage = "If the account can receive e-mail, instructions to reset the password will be sent.";
-
     public static IEndpointRouteBuilder MapAuthEndpoints(this IEndpointRouteBuilder routes)
     {
         var group = routes.MapGroup("/api/auth").WithTags("Authentication");
@@ -130,7 +131,7 @@ public static class AuthEndpoints
         return user is null ? TypedResults.Unauthorized() : TypedResults.Ok(user);
     }
 
-    private static async Task<IResult> ChangePasswordAsync(ChangePasswordRequest request, ChangePasswordHandler handler, HttpContext http, CancellationToken cancellationToken)
+    private static async Task<IResult> ChangePasswordAsync(ChangePasswordRequest request, ChangePasswordHandler handler, IOptions<PasswordPolicyOptions> policy, HttpContext http, CancellationToken cancellationToken)
     {
         if (!RequestLimits.IsPresent(request.CurrentPassword, RequestLimits.MaxSecretLength) || !RequestLimits.IsPresent(request.NewPassword, RequestLimits.MaxSecretLength))
         {
@@ -145,7 +146,7 @@ public static class AuthEndpoints
         var result = await handler.HandleAsync(new ChangePasswordCommand(userId, request.CurrentPassword!, request.NewPassword!), cancellationToken);
         if (!result.Succeeded)
         {
-            return Problems.FromResult(result);
+            return Problems.FromResult(result, policy.Value);
         }
 
         RefreshCookie.Delete(http);
@@ -160,10 +161,10 @@ public static class AuthEndpoints
         }
 
         await handler.HandleAsync(new ForgotPasswordCommand(request.Email!), cancellationToken);
-        return TypedResults.Accepted((string?)null, new AcceptedResponse(ForgotPasswordMessage));
+        return TypedResults.Accepted((string?)null, new AcceptedResponse(ApiMessages.ForgotPasswordAccepted));
     }
 
-    private static async Task<IResult> ResetPasswordAsync(ResetPasswordRequest request, ResetPasswordHandler handler, CancellationToken cancellationToken)
+    private static async Task<IResult> ResetPasswordAsync(ResetPasswordRequest request, ResetPasswordHandler handler, IOptions<PasswordPolicyOptions> policy, CancellationToken cancellationToken)
     {
         if (!RequestLimits.IsPresent(request.Token, RequestLimits.MaxCodeLength) || !RequestLimits.IsPresent(request.NewPassword, RequestLimits.MaxSecretLength))
         {
@@ -171,7 +172,7 @@ public static class AuthEndpoints
         }
 
         var result = await handler.HandleAsync(new ResetPasswordCommand(request.Token!, request.NewPassword!), cancellationToken);
-        return result.Succeeded ? TypedResults.NoContent() : Problems.FromResult(result);
+        return result.Succeeded ? TypedResults.NoContent() : Problems.FromResult(result, policy.Value);
     }
 
     private static IResult IssueSession(HttpContext http, IssuedSession session, IReadOnlyList<string>? recoveryCodes = null)

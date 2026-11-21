@@ -1,5 +1,6 @@
 using Identity.Infrastructure.Security;
 using Microsoft.IdentityModel.Tokens;
+using Identity.UnitTests.Builders;
 
 namespace Identity.UnitTests.Security;
 

@@ -1,3 +1,5 @@
+using Identity.Domain.Resources;
+
 namespace Identity.Domain.Users;
 
 public sealed class RecoveryCode
@@ -24,7 +26,7 @@ public sealed class RecoveryCode
     {
         if (salt.Length < 16 || hash.Length != 32)
         {
-            throw new DomainException("invalid_recovery_code", "Recovery codes require a 16 byte salt and a SHA-256 hash.");
+            throw new DomainException("invalid_recovery_code", DomainMessages.RecoveryCodeInvalid);
         }
 
         return new RecoveryCode { Id = Guid.CreateVersion7(now), UserId = userId, Salt = salt, Hash = hash, CreatedAt = now };

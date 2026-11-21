@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Identity.Application.Localization;
 using Identity.Infrastructure.Persistence;
 using Identity.IntegrationTests.Infrastructure;
 using Microsoft.Data.SqlClient;
@@ -35,7 +36,7 @@ public sealed class SqlServerFixture : IAsyncLifetime
         var connection = ConnectionString(name);
         if (migrate)
         {
-            await new MigrationRunner(NullLogger<MigrationRunner>.Instance)
+            await new MigrationRunner(OperatorLocale.FromName(null), NullLogger<MigrationRunner>.Instance)
                 .RunAsync(connection, new MigrationSettings(TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(60)), CancellationToken.None);
         }
 

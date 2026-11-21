@@ -1,5 +1,6 @@
-using System.Net;
 using System.Net.Mail;
+using System.Net;
+using System.Text;
 using Identity.Application.Abstractions;
 using Microsoft.Extensions.Options;
 
@@ -25,9 +26,12 @@ public sealed class SmtpEmailSender(IOptions<SmtpOptions> options) : IEmailSende
         using var mail = new MailMessage(new MailAddress(settings.From, settings.FromName), new MailAddress(message.To))
         {
             Subject = message.Subject,
+            SubjectEncoding = Encoding.UTF8,
             Body = message.TextBody,
+            BodyEncoding = Encoding.UTF8,
             IsBodyHtml = false,
         };
+        mail.Headers.Add("Content-Language", message.Culture);
         await client.SendMailAsync(mail, cancellationToken);
     }
 }

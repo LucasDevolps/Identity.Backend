@@ -18,4 +18,15 @@ public static class ErrorCodes
     public const string MfaRequiredForAdministrators = "mfa_required_for_administrators";
     public const string AdministratorExists = "administrator_exists";
     public const string SessionInvalid = "session_invalid";
+    public const string CsrfInvalid = "csrf_invalid";
+    public const string RateLimited = "rate_limited";
+    public const string RateLimitUnavailable = "rate_limit_unavailable";
+    public const string TurnstileFailed = "turnstile_failed";
+    public const string TurnstileUnavailable = "turnstile_unavailable";
+    public const string Unauthorized = "unauthorized";
+    public const string Forbidden = "forbidden";
+    public const string MethodNotAllowed = "method_not_allowed";
+    public const string UnsupportedMediaType = "unsupported_media_type";
+    public const string InternalError = "internal_error";
+    public const string Error = "error";
 }

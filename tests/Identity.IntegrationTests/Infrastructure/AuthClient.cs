@@ -19,6 +19,8 @@ public sealed class AuthClient(HttpClient http)
 
     public string? ForwardedFor { get; set; }
 
+    public string? AcceptLanguage { get; set; }
+
     public async Task<(string Cookie, string Token)> CsrfAsync()
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, "/api/auth/csrf");
@@ -78,6 +80,13 @@ public sealed class AuthClient(HttpClient http)
         return response;
     }
 
+    public async Task<HttpResponseMessage> PostRawJsonAsync(string path, string json)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json") };
+        ApplyNetwork(request);
+        return await Http.SendAsync(request);
+    }
+
     public static async Task<JsonElement> JsonAsync(HttpResponseMessage response)
     {
         await response.Content.LoadIntoBufferAsync();
@@ -113,6 +122,11 @@ public sealed class AuthClient(HttpClient http)
         if (ForwardedFor is not null)
         {
             request.Headers.Add("X-Forwarded-For", ForwardedFor);
+        }
+
+        if (AcceptLanguage is not null)
+        {
+            request.Headers.TryAddWithoutValidation("Accept-Language", AcceptLanguage);
         }
     }
 

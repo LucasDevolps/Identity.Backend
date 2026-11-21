@@ -77,7 +77,7 @@ public sealed class RateLimitingTests(SqlServerFixture sql, RedisFixture redis)
         Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
         Assert.Equal(HttpStatusCode.OK, ready.StatusCode);
         Assert.Equal("Degraded", await ready.Content.ReadAsStringAsync());
-        Assert.Contains(factory.Logs.Entries, e => e.Contains("Redis rate limit store unavailable", StringComparison.Ordinal));
+        Assert.Contains(factory.Logs.Entries, e => e.Contains("O Redis do rate limiting está indisponível", StringComparison.Ordinal));
     }
 
     [Fact]

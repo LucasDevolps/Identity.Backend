@@ -1,6 +1,7 @@
 using Identity.Infrastructure.Security;
+using Identity.UnitTests.Security;
 
-namespace Identity.UnitTests.Security;
+namespace Identity.UnitTests.Builders;
 
 public sealed class JwtOptionsBuilder
 {

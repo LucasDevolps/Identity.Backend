@@ -1,6 +1,6 @@
 using Identity.Domain.Users;
 
-namespace Identity.UnitTests;
+namespace Identity.UnitTests.Builders;
 
 public sealed class UserBuilder
 {

@@ -1,3 +1,5 @@
+using Identity.Api.Resources;
+using Identity.Application.Common;
 using Microsoft.AspNetCore.Antiforgery;
 
 namespace Identity.Api.Http;
@@ -12,7 +14,7 @@ public sealed class CsrfFilter(IAntiforgery antiforgery) : IEndpointFilter
         }
         catch (AntiforgeryValidationException)
         {
-            return Problems.Create(StatusCodes.Status400BadRequest, "CSRF validation failed.", "csrf_invalid");
+            return Problems.Create(StatusCodes.Status400BadRequest, ApiMessages.ProblemCsrfInvalid, ErrorCodes.CsrfInvalid);
         }
 
         return await next(context);

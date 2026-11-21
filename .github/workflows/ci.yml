@@ -94,7 +94,7 @@ jobs:
           docker compose --profile sample up -d --build
           bash deploy/scripts/wait-healthy.sh identity-api 300
           docker compose logs migrator | tee migrator-first.log
-          grep -q "Applied 2 migration(s)" migrator-first.log
+          grep -q "2 migration(s) aplicada(s)" migrator-first.log
 
       - name: End-to-end smoke test over HTTPS
         run: |
@@ -107,7 +107,7 @@ jobs:
           test "$(docker inspect --format '{{.State.ExitCode}}' "$(docker compose ps -aq migrator)")" = "0"
           bash deploy/scripts/wait-healthy.sh identity-api 300
           docker compose logs migrator | tee migrator-second.log
-          grep -q "Database already up to date" migrator-second.log
+          grep -q "já está atualizado" migrator-second.log
 
       - name: Verify SQL Server and Redis are not published
         run: |

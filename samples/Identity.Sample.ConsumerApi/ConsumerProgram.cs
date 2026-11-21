@@ -1,4 +1,6 @@
+using Identity.Sample.ConsumerApi.Resources;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Localization;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 
@@ -17,7 +19,7 @@ public static class ConsumerProgram
         var builder = WebApplication.CreateBuilder(args);
         builder.Services.AddOptions<IdentityProviderSettings>()
             .BindConfiguration(IdentityProviderSettings.SectionName)
-            .Validate(s => s.IsValid(), "IdentityProvider settings are incomplete.")
+            .Validate(s => s.IsValid(), SampleMessages.SettingsIncomplete)
             .ValidateOnStart();
 
         builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
@@ -48,9 +50,17 @@ public static class ConsumerProgram
                 };
             });
         builder.Services.AddAuthorization();
+        builder.Services.AddRequestLocalization(options =>
+        {
+            string[] cultures = ["pt-BR", "en"];
+            options.SetDefaultCulture(cultures[0]).AddSupportedCultures(cultures).AddSupportedUICultures(cultures);
+            options.ApplyCurrentCultureToResponseHeaders = true;
+            options.RequestCultureProviders = [new AcceptLanguageHeaderRequestCultureProvider()];
+        });
         builder.Services.AddHttpClient<IdentitySessionClient>(client => client.Timeout = TimeSpan.FromSeconds(5));
 
         var app = builder.Build();
+        app.UseRequestLocalization();
         app.UseAuthentication();
         app.UseAuthorization();
 

@@ -2,6 +2,8 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Identity.Api.Hosting;
+using Identity.Api.Resources;
+using Identity.Application.Common;
 using Identity.Infrastructure.RateLimiting;
 using Identity.Infrastructure.Telemetry;
 using Microsoft.Extensions.Options;
@@ -30,8 +32,8 @@ public sealed class RateLimitFilter(string policy, bool partitionByUser) : IEndp
         var retryAfter = Math.Max(1, (int)Math.Ceiling(decision.RetryAfter.TotalSeconds));
         http.Response.Headers.RetryAfter = retryAfter.ToString(CultureInfo.InvariantCulture);
         return decision.StoreUnavailable
-            ? Problems.Create(StatusCodes.Status503ServiceUnavailable, "Rate limiting is temporarily unavailable.", "rate_limit_unavailable")
-            : Problems.Create(StatusCodes.Status429TooManyRequests, "Too many requests.", "rate_limited");
+            ? Problems.Create(StatusCodes.Status503ServiceUnavailable, ApiMessages.ProblemRateLimitUnavailable, ErrorCodes.RateLimitUnavailable)
+            : Problems.Create(StatusCodes.Status429TooManyRequests, ApiMessages.ProblemRateLimited, ErrorCodes.RateLimited);
     }
 
     private string Partition(HttpContext http)

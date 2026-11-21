@@ -8,7 +8,7 @@ namespace Identity.Application.Features.Administration;
 public sealed class BootstrapAdministratorHandler(
     IIdentityDbContext db,
     UserProvisioning provisioning,
-    PasswordLinks links,
+    IRequestContext request,
     AuditTrail audit,
     TimeProvider clock)
 {
@@ -31,7 +31,7 @@ public sealed class BootstrapAdministratorHandler(
                 var (user, link, activation) = created.Value;
                 audit.Record(SecurityEvents.AdministratorBootstrap, Outcomes.Success, user.Id);
                 await db.SaveChangesAsync(token);
-                return Result.Success(new BootstrappedAdministrator(user.Id, user.Email, link, activation.ExpiresAt, links.ActivationEmail(user.Email, link)));
+                return Result.Success(new BootstrappedAdministrator(user.Id, user.Email, link, activation.ExpiresAt, new EmailRequest(user.Email, EmailTemplate.AccountActivation, request.Culture, link)));
             },
             cancellationToken);
 }

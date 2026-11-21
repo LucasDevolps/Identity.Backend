@@ -13,6 +13,7 @@ public sealed class ForgotPasswordHandler(
     IIdentityDbContext db,
     PasswordLinks links,
     IEmailDispatcher email,
+    IRequestContext request,
     AuditTrail audit,
     IOptions<PasswordResetOptions> options,
     TimeProvider clock)
@@ -37,6 +38,6 @@ public sealed class ForgotPasswordHandler(
         db.PasswordResetTokens.Add(PasswordResetToken.Issue(user, hash, PasswordTokenPurpose.Reset, TimeSpan.FromMinutes(options.Value.TokenMinutes), now));
         audit.Record(SecurityEvents.PasswordForgot, Outcomes.Issued, user.Id);
         await db.SaveChangesAsync(cancellationToken);
-        email.Enqueue(links.ResetEmail(user.Email, links.Build(PasswordTokenPurpose.Reset, raw)));
+        email.Enqueue(new EmailRequest(user.Email, EmailTemplate.PasswordReset, request.Culture, links.Build(PasswordTokenPurpose.Reset, raw)));
     }
 }

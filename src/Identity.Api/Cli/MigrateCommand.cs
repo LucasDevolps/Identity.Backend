@@ -1,3 +1,5 @@
+using Identity.Api.Resources;
+using Identity.Application.Localization;
 using Identity.Infrastructure.Persistence;
 
 namespace Identity.Api.Cli;
@@ -8,13 +10,15 @@ public static class MigrateCommand
     {
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentNullException.ThrowIfNull(output);
+        builder.Services.AddOperatorLocale();
         builder.Services.AddSingleton<MigrationRunner>();
         using var host = builder.Build();
+        var locale = host.Services.GetRequiredService<OperatorLocale>();
         var configuration = host.Services.GetRequiredService<IConfiguration>();
         var connection = configuration.GetConnectionString("Migrations");
         if (string.IsNullOrWhiteSpace(connection))
         {
-            await output.WriteLineAsync("ConnectionStrings:Migrations is required for the migrate command.");
+            await output.WriteLineAsync(locale.Text(ApiMessages.ResourceManager, nameof(ApiMessages.CliMigrationsConnectionRequired)));
             return 2;
         }
 
@@ -25,13 +29,13 @@ public static class MigrateCommand
         {
             var report = await host.Services.GetRequiredService<MigrationRunner>().RunAsync(connection, settings, cancellationToken);
             await output.WriteLineAsync(report.Applied.Count == 0
-                ? $"Database already up to date ({report.AlreadyApplied.Count} migrations applied)."
-                : $"Applied {report.Applied.Count} migration(s): {string.Join(", ", report.Applied)}.");
+                ? locale.Format(ApiMessages.ResourceManager, nameof(ApiMessages.CliMigrationsUpToDate), report.AlreadyApplied.Count)
+                : locale.Format(ApiMessages.ResourceManager, nameof(ApiMessages.CliMigrationsApplied), report.Applied.Count, string.Join(", ", report.Applied)));
             return 0;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            await output.WriteLineAsync($"Migration failed: {exception.GetType().Name}: {exception.Message}");
+            await output.WriteLineAsync(locale.Format(ApiMessages.ResourceManager, nameof(ApiMessages.CliMigrationFailed), exception.GetType().Name, exception.Message));
             return 1;
         }
     }

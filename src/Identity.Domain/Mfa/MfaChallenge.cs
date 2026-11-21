@@ -1,3 +1,4 @@
+using Identity.Domain.Resources;
 using Identity.Domain.Users;
 
 namespace Identity.Domain.Mfa;
@@ -31,7 +32,7 @@ public sealed class MfaChallenge
         ArgumentNullException.ThrowIfNull(user);
         if (tokenHash.Length != 32 || lifetime <= TimeSpan.Zero)
         {
-            throw new DomainException("invalid_mfa_challenge", "MFA challenges need a SHA-256 hash and a positive lifetime.");
+            throw new DomainException("invalid_mfa_challenge", DomainMessages.MfaChallengeInvalid);
         }
 
         return new MfaChallenge
@@ -56,7 +57,7 @@ public sealed class MfaChallenge
     {
         if (ConsumedAt is not null)
         {
-            throw new DomainException("mfa_challenge_consumed", "The challenge was already used.");
+            throw new DomainException("mfa_challenge_consumed", DomainMessages.MfaChallengeConsumed);
         }
 
         ConsumedAt = now;

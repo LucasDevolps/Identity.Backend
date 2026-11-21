@@ -1,3 +1,5 @@
+using Identity.Sample.ConsumerApi.Resources;
+
 namespace Identity.Sample.ConsumerApi;
 
 public sealed class RequireActiveSessionFilter(IdentitySessionClient sessions) : IEndpointFilter
@@ -9,8 +11,8 @@ public sealed class RequireActiveSessionFilter(IdentitySessionClient sessions) :
         return await sessions.CheckAsync(token, context.HttpContext.RequestAborted) switch
         {
             SessionCheck.Active => await next(context),
-            SessionCheck.Inactive => TypedResults.Problem(title: "The session is no longer active.", statusCode: StatusCodes.Status401Unauthorized),
-            _ => TypedResults.Problem(title: "The identity service could not confirm the session.", statusCode: StatusCodes.Status503ServiceUnavailable),
+            SessionCheck.Inactive => TypedResults.Problem(title: SampleMessages.SessionInactive, statusCode: StatusCodes.Status401Unauthorized),
+            _ => TypedResults.Problem(title: SampleMessages.SessionUnavailable, statusCode: StatusCodes.Status503ServiceUnavailable),
         };
     }
 }

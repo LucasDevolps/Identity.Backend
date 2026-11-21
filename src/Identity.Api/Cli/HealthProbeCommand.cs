@@ -1,3 +1,6 @@
+using Identity.Api.Resources;
+using Identity.Application.Localization;
+
 namespace Identity.Api.Cli;
 
 public static class HealthProbeCommand
@@ -16,7 +19,7 @@ public static class HealthProbeCommand
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
         {
-            await output.WriteLineAsync($"unreachable: {exception.GetType().Name}");
+            await output.WriteLineAsync(OperatorLocale.FromName(configuration[OperatorLocale.ConfigurationKey]).Format(ApiMessages.ResourceManager, nameof(ApiMessages.CliHealthUnreachable), exception.GetType().Name));
             return 1;
         }
     }

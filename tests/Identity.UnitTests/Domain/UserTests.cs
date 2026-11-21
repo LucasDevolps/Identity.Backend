@@ -1,5 +1,6 @@
 using Identity.Domain;
 using Identity.Domain.Users;
+using Identity.UnitTests.Builders;
 
 namespace Identity.UnitTests.Domain;
 

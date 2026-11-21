@@ -1,4 +1,6 @@
 using Identity.Application.Abstractions;
+using Identity.Application.Localization;
+using Identity.Infrastructure.Resources;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -6,7 +8,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Identity.Infrastructure.Persistence;
 
-public sealed class CleanupService(IServiceScopeFactory scopes, TimeProvider clock, ILogger<CleanupService> logger) : BackgroundService
+public sealed class CleanupService(IServiceScopeFactory scopes, TimeProvider clock, OperatorLocale locale, ILogger<CleanupService> logger) : BackgroundService
 {
     public static readonly TimeSpan Retention = TimeSpan.FromDays(1);
     private const int BatchSize = 500;
@@ -24,7 +26,7 @@ public sealed class CleanupService(IServiceScopeFactory scopes, TimeProvider clo
         removed += await db.MfaChallenges.Where(c => c.ExpiresAt < cutoff).ExecuteDeleteAsync(cancellationToken);
         if (removed > 0)
         {
-            logger.LogInformation("Removed {Count} expired session and token rows.", removed);
+            logger.LogOperator(locale, LogLevel.Information, InfrastructureMessages.ResourceManager, nameof(InfrastructureMessages.LogCleanupRemoved), removed);
         }
 
         return removed;
@@ -44,7 +46,7 @@ public sealed class CleanupService(IServiceScopeFactory scopes, TimeProvider clo
             }
             catch (Exception exception)
             {
-                logger.LogError("Cleanup of expired rows failed ({ExceptionType}).", exception.GetType().Name);
+                logger.LogOperator(locale, LogLevel.Error, InfrastructureMessages.ResourceManager, nameof(InfrastructureMessages.LogCleanupFailed), exception.GetType().Name);
             }
 
             try

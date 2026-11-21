@@ -1,10 +1,12 @@
+using Identity.Application.Localization;
 using Identity.Infrastructure;
+using Identity.UnitTests.Builders;
 
 namespace Identity.UnitTests.Security;
 
 public sealed class JwtOptionsValidatorTests
 {
-    private readonly JwtOptionsValidator _validator = new();
+    private readonly JwtOptionsValidator _validator = new(OperatorLocale.FromName("en"));
 
     [Fact]
     public void Valid_options_pass() => Assert.True(_validator.Validate(null, new JwtOptionsBuilder().Build()).Succeeded);

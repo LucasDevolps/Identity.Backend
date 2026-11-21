@@ -7,4 +7,6 @@ public interface IRequestContext
     string? TraceId { get; }
 
     string? UserAgent { get; }
+
+    string Culture { get; }
 }

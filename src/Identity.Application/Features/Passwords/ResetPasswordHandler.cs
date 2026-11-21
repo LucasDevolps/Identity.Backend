@@ -13,7 +13,7 @@ public sealed class ResetPasswordHandler(
     IPasswordHashing hashing,
     PasswordPolicy policy,
     SessionRevoker revoker,
-    PasswordLinks links,
+    IRequestContext request,
     IEmailDispatcher email,
     AuditTrail audit,
     TimeProvider clock)
@@ -68,7 +68,7 @@ public sealed class ResetPasswordHandler(
 
         if (notify is not null)
         {
-            email.Enqueue(links.PasswordChangedEmail(notify));
+            email.Enqueue(new EmailRequest(notify, EmailTemplate.PasswordChanged, request.Culture));
         }
 
         return result;

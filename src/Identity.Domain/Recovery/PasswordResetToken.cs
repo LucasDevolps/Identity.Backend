@@ -1,3 +1,4 @@
+using Identity.Domain.Resources;
 using Identity.Domain.Users;
 
 namespace Identity.Domain.Recovery;
@@ -29,12 +30,12 @@ public sealed class PasswordResetToken
         ArgumentNullException.ThrowIfNull(user);
         if (tokenHash.Length != 32)
         {
-            throw new DomainException("invalid_reset_token", "Reset tokens are stored as SHA-256 hashes.");
+            throw new DomainException("invalid_reset_token", DomainMessages.ResetTokenHash);
         }
 
         if (lifetime <= TimeSpan.Zero)
         {
-            throw new DomainException("invalid_reset_token", "Reset tokens need a positive lifetime.");
+            throw new DomainException("invalid_reset_token", DomainMessages.ResetTokenLifetime);
         }
 
         return new PasswordResetToken
@@ -56,7 +57,7 @@ public sealed class PasswordResetToken
     {
         if (ConsumedAt is not null)
         {
-            throw new DomainException("reset_token_consumed", "The token was already used.");
+            throw new DomainException("reset_token_consumed", DomainMessages.ResetTokenConsumed);
         }
 
         ConsumedAt = now;

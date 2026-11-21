@@ -264,7 +264,7 @@ public sealed class PlatformTests(SqlServerFixture sql)
             Password = "pass",
         }));
 
-        await sender.SendAsync(new EmailMessage("ana@example.com", "Teste de entrega", "corpo"), CancellationToken.None);
+        await sender.SendAsync(new EmailMessage("ana@example.com", "Teste de entrega", "corpo", "pt-BR"), CancellationToken.None);
 
         using var http = new HttpClient();
         var messages = await http.GetFromJsonAsync<System.Text.Json.JsonElement>(new Uri($"http://{mailpit.Hostname}:{mailpit.GetMappedPublicPort(8025)}/api/v1/messages"));

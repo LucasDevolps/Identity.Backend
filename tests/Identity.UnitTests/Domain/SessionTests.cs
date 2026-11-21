@@ -1,5 +1,6 @@
 using Identity.Domain;
 using Identity.Domain.Sessions;
+using Identity.UnitTests.Builders;
 
 namespace Identity.UnitTests.Domain;
 

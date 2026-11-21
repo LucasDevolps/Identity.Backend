@@ -1,3 +1,4 @@
+using Identity.Domain.Resources;
 using Identity.Domain.Users;
 
 namespace Identity.Domain.Sessions;
@@ -56,13 +57,13 @@ public sealed class Session
         ArgumentNullException.ThrowIfNull(policy);
         if (!user.IsActive)
         {
-            throw new DomainException("user_inactive", "Sessions can only be started for active users.");
+            throw new DomainException("user_inactive", DomainMessages.SessionUserInactive);
         }
 
         var methods = authenticationMethods.Distinct(StringComparer.Ordinal).ToArray();
         if (methods.Length == 0)
         {
-            throw new DomainException("invalid_authentication_methods", "At least one authentication method is required.");
+            throw new DomainException("invalid_authentication_methods", DomainMessages.SessionAuthenticationMethodsRequired);
         }
 
         var session = new Session
@@ -92,7 +93,7 @@ public sealed class Session
         ArgumentNullException.ThrowIfNull(policy);
         if (presented.SessionId != Id)
         {
-            throw new DomainException("refresh_token_mismatch", "The refresh token does not belong to this session.");
+            throw new DomainException("refresh_token_mismatch", DomainMessages.RefreshTokenMismatch);
         }
 
         if (!IsActive(now))
