@@ -1,6 +1,8 @@
 using System.Net;
 using System.Text.Json.Serialization;
+using FluentValidation;
 using Identity.Api.Endpoints;
+using Identity.Api.Validation;
 using Identity.Application;
 using Identity.Application.Abstractions;
 using Identity.Application.Localization;
@@ -34,6 +36,7 @@ public static class ServiceRegistration
         services.AddSingleton<CleanupService>();
         services.AddHostedService(provider => provider.GetRequiredService<CleanupService>());
 
+        services.AddValidatorsFromAssemblyContaining<LoginRequestValidator>(ServiceLifetime.Singleton, includeInternalTypes: false);
         LocalizationRegistration.AddRequestLocalization(services);
         OptionsRegistration.AddApplicationOptions(services);
         OptionsRegistration.AddApiOptions(services);

@@ -10,20 +10,15 @@ public static class AccountEndpoints
     public static IEndpointRouteBuilder MapAccountEndpoints(this IEndpointRouteBuilder routes)
     {
         var group = routes.MapGroup("/api/account/mfa").WithTags("Account").RequireAuthorization();
-        group.MapPost("/totp/setup", StartSetupAsync).WithRateLimit(RateLimitPolicies.Mfa, partitionByUser: true);
-        group.MapPost("/totp/confirm", ConfirmSetupAsync).WithRateLimit(RateLimitPolicies.Mfa, partitionByUser: true);
-        group.MapPost("/disable", DisableAsync).WithRateLimit(RateLimitPolicies.Mfa, partitionByUser: true);
-        group.MapPost("/recovery-codes", RegenerateCodesAsync).WithRateLimit(RateLimitPolicies.Mfa, partitionByUser: true);
+        group.MapPost("/totp/setup", StartSetupAsync).WithRateLimit(RateLimitPolicies.Mfa, partitionByUser: true).WithValidation<PasswordConfirmationRequest>();
+        group.MapPost("/totp/confirm", ConfirmSetupAsync).WithRateLimit(RateLimitPolicies.Mfa, partitionByUser: true).WithValidation<CodeRequest>();
+        group.MapPost("/disable", DisableAsync).WithRateLimit(RateLimitPolicies.Mfa, partitionByUser: true).WithValidation<DisableMfaRequest>();
+        group.MapPost("/recovery-codes", RegenerateCodesAsync).WithRateLimit(RateLimitPolicies.Mfa, partitionByUser: true).WithValidation<CodeRequest>();
         return routes;
     }
 
     private static async Task<IResult> StartSetupAsync(PasswordConfirmationRequest request, StartTotpSetupHandler handler, HttpContext http, CancellationToken cancellationToken)
     {
-        if (!RequestLimits.IsPresent(request.Password, RequestLimits.MaxSecretLength))
-        {
-            return Problems.Validation("password");
-        }
-
         if (!http.User.TryGetUserId(out var userId))
         {
             return TypedResults.Unauthorized();
@@ -35,11 +30,6 @@ public static class AccountEndpoints
 
     private static async Task<IResult> ConfirmSetupAsync(CodeRequest request, ConfirmTotpSetupHandler handler, HttpContext http, CancellationToken cancellationToken)
     {
-        if (!RequestLimits.IsPresent(request.Code, RequestLimits.MaxCodeLength))
-        {
-            return Problems.Validation("code");
-        }
-
         if (!http.User.TryGetUserId(out var userId))
         {
             return TypedResults.Unauthorized();
@@ -51,11 +41,6 @@ public static class AccountEndpoints
 
     private static async Task<IResult> DisableAsync(DisableMfaRequest request, DisableMfaHandler handler, HttpContext http, CancellationToken cancellationToken)
     {
-        if (!RequestLimits.IsPresent(request.Password, RequestLimits.MaxSecretLength) || !RequestLimits.IsPresent(request.Code, RequestLimits.MaxCodeLength))
-        {
-            return Problems.Validation("password", "code");
-        }
-
         if (!http.User.TryGetUserId(out var userId))
         {
             return TypedResults.Unauthorized();
@@ -73,11 +58,6 @@ public static class AccountEndpoints
 
     private static async Task<IResult> RegenerateCodesAsync(CodeRequest request, RegenerateRecoveryCodesHandler handler, HttpContext http, CancellationToken cancellationToken)
     {
-        if (!RequestLimits.IsPresent(request.Code, RequestLimits.MaxCodeLength))
-        {
-            return Problems.Validation("code");
-        }
-
         if (!http.User.TryGetUserId(out var userId))
         {
             return TypedResults.Unauthorized();

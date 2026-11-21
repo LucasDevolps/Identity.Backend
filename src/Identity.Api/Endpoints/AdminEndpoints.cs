@@ -21,17 +21,12 @@ public static class AdminEndpoints
 
         group.MapPost("/", async (CreateUserRequest request, CreateUserHandler handler, HttpContext http, CancellationToken cancellationToken) =>
         {
-            if (!RequestLimits.IsPresent(request.Email, RequestLimits.MaxEmailLength) || string.IsNullOrWhiteSpace(request.DisplayName))
-            {
-                return Problems.Validation("email", "displayName");
-            }
-
             http.User.TryGetUserId(out var actor);
             var result = await handler.HandleAsync(new CreateUserCommand(request.Email!, request.DisplayName!, request.IsAdministrator, actor), cancellationToken);
             return result.Succeeded
                 ? Results.Created($"/api/admin/users/{result.Value!.Id}", result.Value)
                 : Problems.FromResult(result);
-        });
+        }).WithValidation<CreateUserRequest>();
 
         group.MapPost("/{id:guid}/disable", async (Guid id, DisableUserHandler handler, HttpContext http, CancellationToken cancellationToken) =>
         {

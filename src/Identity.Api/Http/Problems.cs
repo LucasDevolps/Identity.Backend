@@ -41,9 +41,6 @@ public static class Problems
         return Create(StatusCodes.Status400BadRequest, ApiMessages.ProblemInvalidRequest, ErrorCodes.InvalidRequest, fields, fieldErrors);
     }
 
-    public static IResult Validation(params string[] fields) =>
-        Validation(fields.Select(field => new FieldError(field, ValidationCodes.Required, Format(ApiMessages.ValidationRequired, field))).ToList());
-
     public static IResult FromResult(Result result, PasswordPolicyOptions? passwordPolicy = null)
     {
         ArgumentNullException.ThrowIfNull(result);
