@@ -21,7 +21,7 @@ public static class AuthEndpoints
         group.MapGet("/csrf", (HttpContext http, IAntiforgery antiforgery) =>
             TypedResults.Ok(new CsrfResponse(antiforgery.GetAndStoreTokens(http).RequestToken!)));
 
-        group.MapPost("/login", LoginAsync).WithRateLimit(RateLimitPolicies.Login).WithCsrf().WithValidation<LoginRequest>();
+        group.MapPost("/login", LoginAsync).WithRateLimit(RateLimitPolicies.Login).WithCsrf().WithValidation<LoginRequest>().WithTurnstile();
         group.MapPost("/login/mfa", VerifyMfaAsync).WithRateLimit(RateLimitPolicies.Mfa).WithCsrf().WithValidation<MfaVerifyRequest>();
         group.MapPost("/login/mfa/enrollment", BeginEnrollmentAsync).WithRateLimit(RateLimitPolicies.Mfa).WithCsrf().WithValidation<MfaTokenRequest>();
         group.MapPost("/login/mfa/enrollment/confirm", CompleteEnrollmentAsync).WithRateLimit(RateLimitPolicies.Mfa).WithCsrf().WithValidation<MfaEnrollmentConfirmRequest>();

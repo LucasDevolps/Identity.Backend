@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using Identity.Application.Abstractions;
+using Identity.Infrastructure.Turnstile;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -29,7 +30,7 @@ public sealed class IdentityApiFactory : WebApplicationFactory<Program>
         Settings = new Dictionary<string, string?>(StringComparer.Ordinal)
         {
             ["ConnectionStrings:Identity"] = connectionString,
-            ["ConnectionStrings:Redis"] = redisConnection ?? string.Empty,
+            ["ConnectionStrings:Redis"] = redisConnection ?? RedisFixture.Shared,
             ["Deployment:Id"] = "test",
             ["Jwt:Issuer"] = Issuer,
             ["Jwt:Audiences:0"] = Audience,
@@ -45,6 +46,11 @@ public sealed class IdentityApiFactory : WebApplicationFactory<Program>
             ["ServiceClients:Clients:0:SecretSha256"] = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(ServiceClientSecret))),
             ["InternalEndpoints:RequiredHost"] = string.Empty,
             ["ReverseProxy:KnownProxies:0"] = "10.0.0.1",
+            ["Turnstile:Enabled"] = "true",
+            ["Turnstile:SecretKey"] = FakeSiteverify.Secret,
+            ["Turnstile:ExpectedAction"] = FakeSiteverify.Action,
+            ["Turnstile:ExpectedHostnames:0"] = FakeSiteverify.Hostname,
+            ["Turnstile:TimeoutSeconds"] = "1",
             ["Logging:LogLevel:Default"] = "Information",
             ["Logging:LogLevel:Microsoft.EntityFrameworkCore"] = "Warning",
         };
@@ -64,6 +70,8 @@ public sealed class IdentityApiFactory : WebApplicationFactory<Program>
     public TestEmailSender Emails { get; } = new();
 
     public LogCapture Logs { get; } = new();
+
+    public FakeSiteverify Siteverify { get; } = new();
 
     public IdentityApiFactory With(string key, string? value)
     {
@@ -108,6 +116,7 @@ public sealed class IdentityApiFactory : WebApplicationFactory<Program>
             services.AddSingleton<TimeProvider>(Clock);
             services.AddSingleton<IEmailSender>(Emails);
             services.AddSingleton<Microsoft.AspNetCore.Hosting.IStartupFilter>(new RemoteIpStartupFilter());
+            services.AddHttpClient<ITurnstileVerifier, TurnstileVerifier>().ConfigurePrimaryHttpMessageHandler(() => Siteverify);
         });
     }
 

@@ -1,20 +1,27 @@
 using Identity.Api.Resources;
 using Identity.Application.Localization;
 using Identity.Infrastructure.Persistence;
+using Identity.Infrastructure.RateLimiting;
 using Identity.Infrastructure.Resources;
-using Identity.Infrastructure;
+using Identity.Infrastructure.Turnstile;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using StackExchange.Redis;
 
 namespace Identity.Api.Hosting;
 
-public sealed class StartupGuard(IServiceProvider services, IHostEnvironment environment, IOptions<DatabaseSettings> database, OperatorLocale locale, ILogger<StartupGuard> logger) : IHostedService
+public sealed class StartupGuard(IServiceProvider services, IOptions<DatabaseSettings> database, IOptions<RateLimitingOptions> rateLimiting, IOptions<TurnstileOptions> turnstile, OperatorLocale locale, ILogger<StartupGuard> logger) : IHostedService
 {
     public async Task StartAsync(CancellationToken cancellationToken)
     {
-        if (environment.IsProduction() && !DependencyInjection.HasRedis(services))
+        if (rateLimiting.Value.Enabled || turnstile.Value.Enabled)
         {
-            throw new InvalidOperationException(locale.Text(InfrastructureMessages.ResourceManager, nameof(InfrastructureMessages.OptionsRateLimitingRedisRequired)));
+            services.GetRequiredService<IConnectionMultiplexer>();
+        }
+
+        if (turnstile.Value.Enabled && TurnstileTestKeys.IsTestSecret(turnstile.Value.ResolveSecret()))
+        {
+            logger.LogOperator(locale, LogLevel.Warning, InfrastructureMessages.ResourceManager, nameof(InfrastructureMessages.LogTurnstileTestKeys));
         }
 
         if (!database.Value.VerifySchemaOnStartup)

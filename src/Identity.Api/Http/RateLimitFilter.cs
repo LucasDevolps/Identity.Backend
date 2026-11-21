@@ -1,6 +1,4 @@
 using System.Globalization;
-using System.Security.Cryptography;
-using System.Text;
 using Identity.Api.Hosting;
 using Identity.Api.Resources;
 using Identity.Application.Common;
@@ -22,8 +20,9 @@ public sealed class RateLimitFilter(string policy, bool partitionByUser) : IEndp
         }
 
         var store = http.RequestServices.GetRequiredService<IRateLimitStore>();
-        var decision = await store.HitAsync(policy, Partition(http), limits.PermitLimit, TimeSpan.FromSeconds(limits.WindowSeconds), http.RequestAborted);
-        if (decision.Allowed)
+        var partition = Partition(http, http.RequestServices.GetRequiredService<RateLimitPartitioner>());
+        var decision = await store.HitAsync(policy, partition, limits.PermitLimit, TimeSpan.FromSeconds(limits.WindowSeconds), http.RequestAborted);
+        if (decision.Allowed || (decision.StoreUnavailable && settings.FailureModeFor(policy) == RedisFailureMode.FailOpen))
         {
             return await next(context);
         }
@@ -36,14 +35,14 @@ public sealed class RateLimitFilter(string policy, bool partitionByUser) : IEndp
             : Problems.Create(StatusCodes.Status429TooManyRequests, ApiMessages.ProblemRateLimited, ErrorCodes.RateLimited);
     }
 
-    private string Partition(HttpContext http)
+    private string Partition(HttpContext http, RateLimitPartitioner partitioner)
     {
         if (partitionByUser && http.User.TryGetUserId(out var userId))
         {
-            return $"u:{userId:N}";
+            return partitioner.Partition(RateLimitPartitioner.UserKind, userId.ToString("N"));
         }
 
         var ip = http.Connection.RemoteIpAddress is { } address ? HttpRequestContext.Normalize(address).ToString() : "unknown";
-        return "ip:" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(ip)).AsSpan(0, 16)).ToLowerInvariant();
+        return partitioner.Partition(RateLimitPartitioner.IpKind, ip);
     }
 }

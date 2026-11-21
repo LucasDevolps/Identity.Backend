@@ -2,7 +2,9 @@ using System.Globalization;
 using FluentValidation.Results;
 using Identity.Api.Http;
 using Identity.Api.Validation;
+using Identity.Infrastructure.Turnstile;
 using Identity.UnitTests.Builders;
+using Microsoft.Extensions.Options;
 
 namespace Identity.UnitTests.Validation;
 
@@ -11,7 +13,7 @@ public sealed class RequestValidatorTests
     [Fact]
     public async Task Complete_login_is_valid()
     {
-        var result = await new LoginRequestValidator().ValidateAsync(new LoginRequestBuilder().Build(), TestContext.Current.CancellationToken);
+        var result = await LoginValidator().ValidateAsync(new LoginRequestBuilder().Build(), TestContext.Current.CancellationToken);
 
         Assert.True(result.IsValid);
     }
@@ -19,7 +21,7 @@ public sealed class RequestValidatorTests
     [Fact]
     public async Task Login_without_email_and_password_reports_both_fields_as_required()
     {
-        var result = await new LoginRequestValidator().ValidateAsync(new LoginRequestBuilder().WithEmail(null).WithPassword(string.Empty).Build(), TestContext.Current.CancellationToken);
+        var result = await LoginValidator().ValidateAsync(new LoginRequestBuilder().WithEmail(null).WithPassword(string.Empty).Build(), TestContext.Current.CancellationToken);
 
         Assert.Equal([("Email", ValidationCodes.Required), ("Password", ValidationCodes.Required)], Failures(result));
     }
@@ -27,7 +29,7 @@ public sealed class RequestValidatorTests
     [Fact]
     public async Task Login_password_made_of_spaces_is_still_a_password()
     {
-        var result = await new LoginRequestValidator().ValidateAsync(new LoginRequestBuilder().WithPassword("   ").Build(), TestContext.Current.CancellationToken);
+        var result = await LoginValidator().ValidateAsync(new LoginRequestBuilder().WithPassword("   ").Build(), TestContext.Current.CancellationToken);
 
         Assert.True(result.IsValid);
     }
@@ -37,7 +39,7 @@ public sealed class RequestValidatorTests
     {
         var request = new LoginRequestBuilder().WithEmail(new string('a', RequestLimits.MaxEmailLength + 1)).WithPassword(new string('p', RequestLimits.MaxSecretLength + 1)).Build();
 
-        var result = await new LoginRequestValidator().ValidateAsync(request, TestContext.Current.CancellationToken);
+        var result = await LoginValidator().ValidateAsync(request, TestContext.Current.CancellationToken);
 
         Assert.Equal([("Email", ValidationCodes.TooLong), ("Password", ValidationCodes.TooLong)], Failures(result));
     }
@@ -117,6 +119,26 @@ public sealed class RequestValidatorTests
     }
 
     [Fact]
+    public async Task Login_requires_the_turnstile_token_when_turnstile_is_enabled()
+    {
+        var token = TestContext.Current.CancellationToken;
+
+        var missing = await LoginValidator().ValidateAsync(new LoginRequestBuilder().WithTurnstileToken("  ").Build(), token);
+        var tooLong = await LoginValidator().ValidateAsync(new LoginRequestBuilder().WithTurnstileToken(new string('t', RequestLimits.MaxTurnstileTokenLength + 1)).Build(), token);
+
+        Assert.Equal([("TurnstileToken", ValidationCodes.Required)], Failures(missing));
+        Assert.Equal([("TurnstileToken", ValidationCodes.TooLong)], Failures(tooLong));
+    }
+
+    [Fact]
+    public async Task Login_without_turnstile_token_is_valid_when_turnstile_is_disabled()
+    {
+        var result = await LoginValidator(turnstileEnabled: false).ValidateAsync(new LoginRequestBuilder().WithTurnstileToken(null).Build(), TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsValid);
+    }
+
+    [Fact]
     public async Task Valid_administrator_request_passes()
     {
         var result = await new CreateUserRequestValidator().ValidateAsync(new CreateUserRequestBuilder().AsAdministrator().Build(), TestContext.Current.CancellationToken);
@@ -134,9 +156,9 @@ public sealed class RequestValidatorTests
         try
         {
             CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en");
-            english = await new LoginRequestValidator().ValidateAsync(request, TestContext.Current.CancellationToken);
+            english = await LoginValidator().ValidateAsync(request, TestContext.Current.CancellationToken);
             CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("pt-BR");
-            portuguese = await new LoginRequestValidator().ValidateAsync(request, TestContext.Current.CancellationToken);
+            portuguese = await LoginValidator().ValidateAsync(request, TestContext.Current.CancellationToken);
         }
         finally
         {
@@ -161,6 +183,9 @@ public sealed class RequestValidatorTests
         Assert.Equal([("Code", ValidationCodes.Required)], Failures(await new CodeRequestValidator().ValidateAsync(new CodeRequest(null), token)));
         Assert.Equal([("Password", ValidationCodes.Required), ("Code", ValidationCodes.Required)], Failures(await new DisableMfaRequestValidator().ValidateAsync(new DisableMfaRequest(null, null), token)));
     }
+
+    private static LoginRequestValidator LoginValidator(bool turnstileEnabled = true) =>
+        new(Options.Create(new TurnstileOptions { Enabled = turnstileEnabled }));
 
     private static List<(string Property, string Code)> Failures(ValidationResult result) =>
         result.Errors.Select(failure => (failure.PropertyName, failure.ErrorCode)).ToList();

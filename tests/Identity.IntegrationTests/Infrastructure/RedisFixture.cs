@@ -1,6 +1,5 @@
 using Testcontainers.Redis;
 
-
 namespace Identity.IntegrationTests.Infrastructure;
 
 public sealed class RedisFixture : IAsyncLifetime
@@ -9,9 +8,15 @@ public sealed class RedisFixture : IAsyncLifetime
 
     public RedisContainer Container { get; } = new RedisBuilder(Image).Build();
 
+    public static string Shared { get; private set; } = string.Empty;
+
     public string ConnectionString => Container.GetConnectionString();
 
-    public async ValueTask InitializeAsync() => await Container.StartAsync();
+    public async ValueTask InitializeAsync()
+    {
+        await Container.StartAsync();
+        Shared = ConnectionString;
+    }
 
     public async ValueTask DisposeAsync() => await Container.DisposeAsync();
 }

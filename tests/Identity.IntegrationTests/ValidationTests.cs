@@ -16,7 +16,7 @@ public sealed class ValidationTests(SqlServerFixture sql)
         var user = await factory.User().CreateAsync();
         var client = factory.CreateAuthClient();
 
-        var response = await client.PostWithCsrfAsync("/api/auth/login", new { email = user.Email, password = "" });
+        var response = await client.PostWithCsrfAsync("/api/auth/login", new { email = user.Email, password = "", turnstileToken = FakeSiteverify.Valid() });
 
         var problem = await AuthClient.JsonAsync(response);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);

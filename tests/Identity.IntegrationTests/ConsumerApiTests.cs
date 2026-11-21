@@ -91,6 +91,39 @@ public sealed class ConsumerApiTests(SqlServerFixture sql)
     }
 
     [Fact]
+    public async Task Demo_login_page_is_served_with_a_turnstile_aware_policy()
+    {
+        var (identity, _) = await HostsAsync();
+        await using var consumer = Consumer(identity, () => identity.Server.CreateHandler(), ("Demo:TurnstileSiteKey", "1x00000000000000000000AA"));
+        var http = consumer.CreateClient();
+
+        using var page = await http.GetAsync(new Uri("/", UriKind.Relative));
+        var html = await page.Content.ReadAsStringAsync();
+        var script = await http.GetStringAsync(new Uri("/login.js", UriKind.Relative));
+        var config = await http.GetFromJsonAsync<System.Text.Json.JsonElement>(new Uri("/demo-config", UriKind.Relative));
+
+        Assert.Equal(HttpStatusCode.OK, page.StatusCode);
+        Assert.Contains("https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit", html, StringComparison.Ordinal);
+        Assert.Contains("frame-src https://challenges.cloudflare.com", page.Headers.GetValues("Content-Security-Policy").Single(), StringComparison.Ordinal);
+        Assert.Contains("turnstileToken", script, StringComparison.Ordinal);
+        Assert.Equal("1x00000000000000000000AA", config.GetProperty("turnstileSiteKey").GetString());
+        Assert.Equal("login", config.GetProperty("turnstileAction").GetString());
+    }
+
+    [Fact]
+    public async Task Demo_configuration_is_absent_until_a_sitekey_is_set()
+    {
+        var (_, consumer) = await HostsAsync();
+        var http = consumer.CreateClient();
+        http.DefaultRequestHeaders.AcceptLanguage.ParseAdd("en");
+
+        using var response = await http.GetAsync(new Uri("/demo-config", UriKind.Relative));
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("The sample login page needs Demo:TurnstileSiteKey.", (await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>()).GetProperty("title").GetString());
+    }
+
+    [Fact]
     public async Task Consumer_rejects_incomplete_configuration()
     {
         await using var factory = new WebApplicationFactory<ConsumerApiMarker>();
@@ -109,7 +142,7 @@ public sealed class ConsumerApiTests(SqlServerFixture sql)
         return (identity, Consumer(identity, () => identity.Server.CreateHandler()));
     }
 
-    private static WebApplicationFactory<ConsumerApiMarker> Consumer(IdentityApiFactory identity, Func<HttpMessageHandler> sessionHandler) =>
+    private static WebApplicationFactory<ConsumerApiMarker> Consumer(IdentityApiFactory identity, Func<HttpMessageHandler> sessionHandler, params (string Key, string Value)[] extra) =>
         new WebApplicationFactory<ConsumerApiMarker>().WithWebHostBuilder(builder =>
         {
             builder.UseEnvironment("Testing");
@@ -122,7 +155,7 @@ public sealed class ConsumerApiTests(SqlServerFixture sql)
                 ["IdentityProvider:SessionValidationUrl"] = "http://identity.internal/internal/sessions/validate",
                 ["IdentityProvider:ClientId"] = IdentityApiFactory.ServiceClientId,
                 ["IdentityProvider:ClientSecret"] = IdentityApiFactory.ServiceClientSecret,
-            }));
+            }.Concat(extra.Select(e => new KeyValuePair<string, string?>(e.Key, e.Value)))));
             builder.ConfigureTestServices(services =>
             {
                 services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options => options.BackchannelHttpHandler = identity.Server.CreateHandler());

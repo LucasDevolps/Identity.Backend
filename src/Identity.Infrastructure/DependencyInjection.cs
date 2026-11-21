@@ -8,10 +8,12 @@ using Identity.Infrastructure.RateLimiting;
 using Identity.Infrastructure.Resources;
 using Identity.Infrastructure.Security;
 using Identity.Infrastructure.Telemetry;
+using Identity.Infrastructure.Turnstile;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using StackExchange.Redis;
 
@@ -90,6 +92,7 @@ public static partial class DependencyInjection
 
     public static IServiceCollection AddIdentityRateLimiting(this IServiceCollection services)
     {
+        services.AddOperatorLocale();
         services.AddOptions<RateLimitingOptions>()
             .BindConfiguration(RateLimitingOptions.SectionName)
             .PostConfigure(options =>
@@ -98,11 +101,41 @@ public static partial class DependencyInjection
                 {
                     options.Policies.TryAdd(name, new RateLimitPolicyOptions { PermitLimit = limit, WindowSeconds = window });
                 }
+
+                foreach (var (name, mode) in RateLimitPolicies.DefaultFailureModes)
+                {
+                    if (options.Policies.TryGetValue(name, out var policy))
+                    {
+                        policy.RedisFailureMode ??= mode;
+                    }
+                }
             })
-            .ValidateLocalized(o => o.Policies.Values.All(p => p.PermitLimit is >= 1 and <= 100_000 && p.WindowSeconds is >= 1 and <= 86_400), InfrastructureMessages.ResourceManager, nameof(InfrastructureMessages.OptionsRateLimitingPolicies))
             .ValidateOnStart();
-        services.AddSingleton<MemoryRateLimitStore>();
-        services.AddSingleton<IConnectionMultiplexer>(provider =>
+        services.AddSingleton<IValidateOptions<RateLimitingOptions>, RateLimitingOptionsValidator>();
+        services.AddSingleton<RateLimitPartitioner>();
+        AddRedis(services);
+        services.AddSingleton<IRateLimitStore, RedisRateLimitStore>();
+        return services;
+    }
+
+    public static IServiceCollection AddIdentityTurnstile(this IServiceCollection services)
+    {
+        services.AddOperatorLocale();
+        services.AddOptions<TurnstileOptions>().BindConfiguration(TurnstileOptions.SectionName).ValidateOnStart();
+        services.AddSingleton<IValidateOptions<TurnstileOptions>, TurnstileOptionsValidator>();
+        AddRedis(services);
+        services.AddSingleton<TurnstileReplayGuard>();
+        services.AddHttpClient<ITurnstileVerifier, TurnstileVerifier>(client => client.Timeout = Timeout.InfiniteTimeSpan);
+        return services;
+    }
+
+    public static string RequiredConnectionString(IServiceProvider provider, string name) =>
+        provider.GetRequiredService<IConfiguration>().GetConnectionString(name) is { Length: > 0 } value
+            ? value
+            : throw new InvalidOperationException(provider.GetRequiredService<OperatorLocale>().Format(InfrastructureMessages.ResourceManager, nameof(InfrastructureMessages.ConnectionStringRequired), name));
+
+    private static void AddRedis(IServiceCollection services) =>
+        services.TryAddSingleton<IConnectionMultiplexer>(provider =>
         {
             var configuration = ConfigurationOptions.Parse(RequiredConnectionString(provider, RedisConnectionName));
             configuration.AbortOnConnectFail = false;
@@ -113,19 +146,6 @@ public static partial class DependencyInjection
             configuration.BacklogPolicy = BacklogPolicy.FailFast;
             return ConnectionMultiplexer.Connect(configuration);
         });
-        services.AddSingleton<IRateLimitStore>(provider => HasRedis(provider)
-            ? ActivatorUtilities.CreateInstance<RedisRateLimitStore>(provider)
-            : provider.GetRequiredService<MemoryRateLimitStore>());
-        return services;
-    }
-
-    public static bool HasRedis(IServiceProvider provider) =>
-        !string.IsNullOrWhiteSpace(provider.GetRequiredService<IConfiguration>().GetConnectionString(RedisConnectionName));
-
-    public static string RequiredConnectionString(IServiceProvider provider, string name) =>
-        provider.GetRequiredService<IConfiguration>().GetConnectionString(name) is { Length: > 0 } value
-            ? value
-            : throw new InvalidOperationException(provider.GetRequiredService<OperatorLocale>().Format(InfrastructureMessages.ResourceManager, nameof(InfrastructureMessages.ConnectionStringRequired), name));
 
     [GeneratedRegex("^[a-z0-9][a-z0-9-]{1,39}$", RegexOptions.CultureInvariant)]
     private static partial Regex DeploymentIdPattern();

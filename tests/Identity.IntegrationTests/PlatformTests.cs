@@ -28,7 +28,7 @@ public sealed class PlatformTests(SqlServerFixture sql)
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/health/live")).StatusCode);
         var ready = await client.GetAsync("/health/ready");
         Assert.Equal(HttpStatusCode.OK, ready.StatusCode);
-        Assert.Equal("Degraded", await ready.Content.ReadAsStringAsync());
+        Assert.Equal("Healthy", await ready.Content.ReadAsStringAsync());
     }
 
     [Fact]
@@ -215,19 +215,24 @@ public sealed class PlatformTests(SqlServerFixture sql)
     }
 
     [Fact]
-    public async Task Production_requires_shared_redis()
+    public async Task Production_requires_redis_turnstile_and_a_partition_key()
     {
-        await using var factory = new IdentityApiFactory(await sql.CreateDatabaseAsync("production"));
+        await using var factory = new IdentityApiFactory(await sql.CreateDatabaseAsync("production"))
+            .With("ConnectionStrings:Redis", string.Empty)
+            .With("Turnstile:Enabled", "false");
         var production = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Production"));
 
-        var exception = Assert.ThrowsAny<Exception>(() => production.Server);
-        Assert.Contains("Redis", exception.ToString(), StringComparison.Ordinal);
+        var exception = Assert.ThrowsAny<Exception>(() => production.Server).ToString();
+        Assert.Contains("ConnectionStrings:Redis", exception, StringComparison.Ordinal);
+        Assert.Contains("RateLimiting:PartitionKey", exception, StringComparison.Ordinal);
+        Assert.Contains("Turnstile:Enabled", exception, StringComparison.Ordinal);
     }
 
     [Fact]
     public async Task Health_probe_command_reports_reachability()
     {
-        var builder = WebApplication.CreateBuilder();
+        var contentRoot = Directory.CreateTempSubdirectory("health-probe").FullName;
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { ContentRootPath = contentRoot, EnvironmentName = "Testing" });
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         await using var app = builder.Build();
         app.MapGet("/health/ready", () => "Healthy");
@@ -295,7 +300,7 @@ public sealed class PlatformTests(SqlServerFixture sql)
 
     private static async Task<HttpResponseMessage> LoginWithCsrfAsync(HttpClient http, string cookie, string token, TestUser user)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/login") { Content = JsonContent.Create(new { email = user.Email, password = user.Password }) };
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/login") { Content = JsonContent.Create(new { email = user.Email, password = user.Password, turnstileToken = FakeSiteverify.Valid() }) };
         request.Headers.Add("Cookie", cookie);
         request.Headers.Add("X-CSRF-TOKEN", token);
         return await http.SendAsync(request);

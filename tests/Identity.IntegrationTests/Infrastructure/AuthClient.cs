@@ -56,7 +56,8 @@ public sealed class AuthClient(HttpClient http)
         return await Http.SendAsync(request);
     }
 
-    public Task<HttpResponseMessage> LoginAsync(string email, string password) => PostWithCsrfAsync("/api/auth/login", new { email, password });
+    public Task<HttpResponseMessage> LoginAsync(string email, string password, string? turnstileToken = null) =>
+        PostWithCsrfAsync("/api/auth/login", new { email, password, turnstileToken = turnstileToken ?? FakeSiteverify.Valid() });
 
     public Task<HttpResponseMessage> RefreshAsync() => PostWithCsrfAsync("/api/auth/refresh");
 

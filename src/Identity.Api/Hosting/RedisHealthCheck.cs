@@ -1,7 +1,6 @@
 using Identity.Api.Resources;
 using Identity.Application.Localization;
 using Identity.Infrastructure.RateLimiting;
-using Identity.Infrastructure;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 using StackExchange.Redis;
@@ -12,21 +11,19 @@ public sealed class RedisHealthCheck(IServiceProvider services, IOptions<RateLim
 {
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
     {
-        if (!DependencyInjection.HasRedis(services))
+        if (!options.Value.Enabled)
         {
             return HealthCheckResult.Degraded(locale.Text(ApiMessages.ResourceManager, nameof(ApiMessages.HealthRateLimitingDisabled)));
         }
 
         try
         {
-            await services.GetRequiredService<IConnectionMultiplexer>().GetDatabase().PingAsync();
+            await services.GetRequiredService<IConnectionMultiplexer>().GetDatabase().PingAsync().WaitAsync(cancellationToken);
             return HealthCheckResult.Healthy();
         }
-        catch (Exception exception) when (exception is RedisException or TimeoutException)
+        catch (Exception exception) when (exception is RedisException or TimeoutException or ObjectDisposedException)
         {
-            return options.Value.RedisFailureMode == RedisFailureMode.FailClosed
-                ? HealthCheckResult.Unhealthy(locale.Text(ApiMessages.ResourceManager, nameof(ApiMessages.HealthRedisUnavailable)))
-                : HealthCheckResult.Degraded(locale.Text(ApiMessages.ResourceManager, nameof(ApiMessages.HealthRedisUnavailable)));
+            return HealthCheckResult.Degraded(locale.Text(ApiMessages.ResourceManager, nameof(ApiMessages.HealthRedisUnavailable)));
         }
     }
 }

@@ -2,7 +2,7 @@ namespace Identity.Infrastructure.RateLimiting;
 
 public enum RedisFailureMode
 {
-    LocalFallback,
-    FailClosed,
-    FailOpen,
+    FailClosed = 0,
+    FailOpen = 1,
+    LocalFallback = 2,
 }

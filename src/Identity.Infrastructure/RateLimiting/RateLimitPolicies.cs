@@ -19,4 +19,10 @@ public static class RateLimitPolicies
             [PasswordReset] = (10, 900),
             [PasswordChange] = (5, 900),
         };
+
+    public static readonly IReadOnlyDictionary<string, RedisFailureMode> DefaultFailureModes =
+        new Dictionary<string, RedisFailureMode>(StringComparer.OrdinalIgnoreCase)
+        {
+            [Refresh] = RedisFailureMode.FailOpen,
+        };
 }

@@ -32,6 +32,7 @@ public static class ServiceRegistration
         services.AddIdentitySecurity(builder.Configuration);
         services.AddIdentityEmail(backgroundDispatch: true);
         services.AddIdentityRateLimiting();
+        services.AddIdentityTurnstile();
         services.AddHostedService<StartupGuard>();
         services.AddSingleton<CleanupService>();
         services.AddHostedService(provider => provider.GetRequiredService<CleanupService>());
