@@ -25,7 +25,7 @@ sqlcmd -S sql.cliente.example -U sa -b -i deploy/sql/provision-database.sql
 
 As senhas não podem conter aspas simples. O script:
 
-1. cria o banco, se não existir;
+1. cria o banco, se não existir, e liga `READ_COMMITTED_SNAPSHOT` (leituras de validação de sessão não bloqueiam nem entram em deadlock com revogações concorrentes; a API registra um aviso na inicialização se ele estiver desligado);
 2. cria ou atualiza os dois logins (`CHECK_POLICY = ON`) e recusa `sa` ou logins `sysadmin`;
 3. cria o schema `auth` e as roles `identity_migrator_role` (`CREATE TABLE/VIEW/PROCEDURE/FUNCTION` no banco e `CONTROL` só no schema `auth`) e `identity_runtime_role` (`SELECT/INSERT/UPDATE/DELETE` no schema `auth`);
 4. falha se algum dos dois logins pertencer a `db_owner`, `db_securityadmin`, `db_accessadmin` ou `db_ddladmin`.

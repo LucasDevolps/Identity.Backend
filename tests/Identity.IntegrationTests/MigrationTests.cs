@@ -45,7 +45,7 @@ public sealed class MigrationTests(SqlServerFixture sql)
     [Fact]
     public async Task Upgrade_from_the_previous_schema_preserves_existing_data()
     {
-        var connection = await sql.CreateDatabaseAsync("upgrade", migrate: false);
+        var connection = await sql.CreateDatabaseAsync("upgrade", migrate: false, readCommittedSnapshot: false);
         var runner = new MigrationRunner(NullLogger<MigrationRunner>.Instance);
         var initial = await runner.RunAsync(connection, Settings with { TargetMigration = "InitialSchema" }, CancellationToken.None);
         Assert.Single(initial.Applied);
@@ -66,6 +66,7 @@ public sealed class MigrationTests(SqlServerFixture sql)
         Assert.Equal(1, await ScalarAsync<int>(connection, "SELECT COUNT(*) FROM auth.Users WHERE NormalizedEmail = 'LEGACY@EXAMPLE.COM'"));
         await using var factory = new IdentityApiFactory(connection);
         Assert.Equal(HttpStatusCode.OK, (await factory.CreateAuthClient().LoginAsync("legacy@example.com", TestUserBuilder.DefaultPassword)).StatusCode);
+        Assert.Contains(factory.Logs.Entries, e => e.Contains("READ_COMMITTED_SNAPSHOT is off", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -154,6 +155,8 @@ public sealed class MigrationTests(SqlServerFixture sql)
         await AssertDeniedAsync(migrator, "CREATE DATABASE intruder_db");
         Assert.Equal(0, await ScalarAsync<int>(migrator, "SELECT IS_MEMBER('db_owner')"));
         Assert.Equal(0, await ScalarAsync<int>(runtime, "SELECT IS_MEMBER('db_owner')"));
+        Assert.Equal(1, await ScalarAsync<int>(runtime, "SELECT CAST(is_read_committed_snapshot_on AS int) FROM sys.databases WHERE database_id = DB_ID()"));
+        Assert.DoesNotContain(factory.Logs.Entries, e => e.Contains("READ_COMMITTED_SNAPSHOT is off", StringComparison.Ordinal));
     }
 
     private string LoginConnection(string database, string login, string password) =>

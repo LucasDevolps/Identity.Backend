@@ -37,7 +37,7 @@ Nenhum código de produção escrito à mão foi excluído. A API consumidora de
 | Métrica | Valor |
 | --- | --- |
 | Testes | 228 (124 de unidade + 104 de integração), 0 falhas |
-| Cobertura de linhas | **96,9%** (2.951 de 3.045 linhas) |
-| Cobertura de branches | **87,5%** (678 de 774) |
+| Cobertura de linhas | **96,9%** local (2.958 linhas cobertas); 97,7% na CI em Release |
+| Cobertura de branches | **87,6%** local (680 de 776); 87,4% na CI |
 | Cobertura de métodos | 99,1% |
 | Por assembly (linhas) | Domain 100%, Application 97,6%, Infrastructure 96,2%, Api 95,0%, Sample.ConsumerApi 97,8% |

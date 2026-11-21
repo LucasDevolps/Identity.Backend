@@ -26,10 +26,12 @@ public sealed class SqlServerFixture : IAsyncLifetime
     public string ConnectionString(string database) =>
         new SqlConnectionStringBuilder(Container.GetConnectionString()) { InitialCatalog = database, TrustServerCertificate = true, Encrypt = true }.ConnectionString;
 
-    public async Task<string> CreateDatabaseAsync(string prefix, bool migrate = true)
+    public async Task<string> CreateDatabaseAsync(string prefix, bool migrate = true, bool readCommittedSnapshot = true)
     {
         var name = $"{prefix}_{Guid.NewGuid():N}";
-        await ExecuteMasterAsync($"CREATE DATABASE [{name}]");
+        await ExecuteMasterAsync(readCommittedSnapshot
+            ? $"CREATE DATABASE [{name}]; ALTER DATABASE [{name}] SET READ_COMMITTED_SNAPSHOT ON WITH ROLLBACK IMMEDIATE;"
+            : $"CREATE DATABASE [{name}];");
         var connection = ConnectionString(name);
         if (migrate)
         {

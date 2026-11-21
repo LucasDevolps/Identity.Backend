@@ -84,6 +84,13 @@ public sealed class StartupGuard(IServiceProvider services, IHostEnvironment env
         }
 
         logger.LogInformation("Database schema is up to date ({Count} migrations known).", MigrationRunner.KnownMigrations().Count);
+        var snapshot = await db.Database
+            .SqlQuery<bool>($"SELECT is_read_committed_snapshot_on AS [Value] FROM sys.databases WHERE database_id = DB_ID()")
+            .SingleAsync(cancellationToken);
+        if (!snapshot)
+        {
+            logger.LogWarning("READ_COMMITTED_SNAPSHOT is off for the identity database; concurrent session checks can deadlock. Run deploy/sql/provision-database.sql or enable it.");
+        }
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;

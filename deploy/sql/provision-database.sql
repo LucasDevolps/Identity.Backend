@@ -6,6 +6,12 @@ BEGIN
     DECLARE @createDatabase nvarchar(max) = N'CREATE DATABASE ' + QUOTENAME(N'$(DatabaseName)') + N';';
     EXEC (@createDatabase);
 END;
+
+IF EXISTS (SELECT 1 FROM sys.databases WHERE name = N'$(DatabaseName)' AND is_read_committed_snapshot_on = 0)
+BEGIN
+    DECLARE @snapshot nvarchar(max) = N'ALTER DATABASE ' + QUOTENAME(N'$(DatabaseName)') + N' SET READ_COMMITTED_SNAPSHOT ON WITH ROLLBACK IMMEDIATE;';
+    EXEC (@snapshot);
+END;
 GO
 
 DECLARE @login sysname;

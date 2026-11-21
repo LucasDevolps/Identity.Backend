@@ -100,11 +100,6 @@ def mail_token(mailpit, address, subject_fragment, seen):
     expect(False, f"e-mail '{subject_fragment}' delivered to {address}")
 
 
-def compose(*args, capture=False):
-    result = subprocess.run(["docker", "compose", *args], check=True, text=True, capture_output=capture)
-    return result.stdout if capture else ""
-
-
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--base", default="https://localhost:8443")
@@ -123,8 +118,9 @@ def main():
     status, payload, _ = anonymous.request("GET", "/.well-known/jwks.json")
     expect(status == 200 and payload["keys"][0]["alg"] == "ES256" and "d" not in payload["keys"][0], "JWKS publishes only the public ES256 key")
 
-    output = compose("run", "--rm", "--no-deps", "identity-api", "bootstrap-admin", "--email", args.admin_email, "--display-name", "Smoke Admin", capture=True)
-    expect("sent to the administrator" in output, "bootstrap-admin created the first administrator and sent the activation e-mail")
+    bootstrap = subprocess.run(["docker", "compose", "run", "--rm", "--no-deps", "identity-api", "bootstrap-admin", "--email", args.admin_email, "--display-name", "Smoke Admin"], text=True, capture_output=True)
+    expect(bootstrap.returncode != 3, "database is empty (the smoke test needs a fresh stack: docker compose down -v)")
+    expect(bootstrap.returncode == 0 and "sent to the administrator" in bootstrap.stdout, "bootstrap-admin created the first administrator and sent the activation e-mail")
     second = subprocess.run(["docker", "compose", "run", "--rm", "--no-deps", "identity-api", "bootstrap-admin", "--email", "other@cliente-exemplo.invalid"], text=True, capture_output=True)
     expect(second.returncode == 3, "bootstrap-admin refuses to run when an administrator exists")
     activation = mail_token(args.mailpit, args.admin_email, "ative", seen)

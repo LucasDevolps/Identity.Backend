@@ -28,6 +28,7 @@
 | Falhas de login simultâneas | trava da linha do usuário antes de aplicar a regra de bloqueio do domínio (contagem exata, testada com 12 tentativas paralelas) |
 | Login concorrente com troca de senha | `RowVersion` do usuário; um login lido antes da troca falha ao gravar |
 | Dois administradores desativando um ao outro | `sp_getapplock` exclusivo na transação; o segundo vê que só resta um administrador ativo e recebe `409` |
+| Leitura da sessão a cada requisição enquanto outra transação revoga | `READ_COMMITTED_SNAPSHOT` ligado no banco pelo provisionamento: o leitor vê a última versão confirmada sem pedir *shared locks*, eliminando o deadlock leitor × escritor (encontrado pela CI no teste dos administradores concorrentes) |
 | Migrations de várias réplicas/deploys | `sp_getapplock` de sessão `identity:migrations` no migrator (além da trava própria do EF) |
 
 ### Perda de resposta durante a renovação
