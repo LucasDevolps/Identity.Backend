@@ -261,20 +261,3 @@ public static class ServiceRegistration
         Uri.TryCreate(template.Replace(PasswordLinks.TokenPlaceholder, "t", StringComparison.Ordinal), UriKind.Absolute, out var uri) &&
         uri.Scheme is "https" or "http";
 }
-
-public sealed class AdministratorMfaRequirement : IAuthorizationRequirement;
-
-public sealed class AdministratorMfaHandler(IOptions<MfaOptions> options) : AuthorizationHandler<AdministratorMfaRequirement>
-{
-    protected override Task HandleRequirementAsync(AuthorizationHandlerContext context, AdministratorMfaRequirement requirement)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-        if (!options.Value.RequiredForAdministrators ||
-            context.User.FindAll(IdentityClaims.AuthenticationMethods).Any(c => c.Value == AuthenticationMethods.MultiFactor))
-        {
-            context.Succeed(requirement);
-        }
-
-        return Task.CompletedTask;
-    }
-}

@@ -44,9 +44,9 @@ public static class AuthEndpoints
         var outcome = await handler.HandleAsync(new LoginCommand(request.Email!, request.Password!), cancellationToken);
         return outcome switch
         {
-            LoginOutcome.Authenticated authenticated => IssueSession(http, authenticated.Session),
-            LoginOutcome.MfaRequired mfa => TypedResults.Ok(AuthResponse.Challenge("mfa_required", mfa.Challenge)),
-            LoginOutcome.MfaEnrollmentRequired enrollment => TypedResults.Ok(AuthResponse.Challenge("mfa_enrollment_required", enrollment.Challenge)),
+            LoginAuthenticated authenticated => IssueSession(http, authenticated.Session),
+            LoginMfaRequired mfa => TypedResults.Ok(AuthResponse.Challenge("mfa_required", mfa.Challenge)),
+            LoginMfaEnrollmentRequired enrollment => TypedResults.Ok(AuthResponse.Challenge("mfa_enrollment_required", enrollment.Challenge)),
             _ => Problems.InvalidCredentials(),
         };
     }

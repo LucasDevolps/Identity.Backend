@@ -2,12 +2,6 @@ using Identity.Domain.Users;
 
 namespace Identity.Domain.Recovery;
 
-public enum PasswordTokenPurpose
-{
-    Reset = 1,
-    Activation = 2,
-}
-
 public sealed class PasswordResetToken
 {
     private PasswordResetToken()

@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using Identity.Domain.Users;
 using Identity.Infrastructure.Persistence;
 using Identity.IntegrationTests.Infrastructure;

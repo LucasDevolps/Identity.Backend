@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Identity.Application.Abstractions;
 using Identity.Application.Common;
 using Identity.Application.Services;
@@ -63,21 +62,5 @@ public sealed class EmailDispatchTests
         var links = new PasswordLinks(Options.Create(new PasswordResetOptions { ResetLinkTemplate = "https://app.example.com/reset#token={token}" }));
 
         Assert.Equal("https://app.example.com/reset#token=x", links.Build(PasswordTokenPurpose.Activation, "x"));
-    }
-
-    private sealed class FlakySender : IEmailSender
-    {
-        public ConcurrentQueue<string> Delivered { get; } = new();
-
-        public Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
-        {
-            if (message.To.StartsWith("fail", StringComparison.Ordinal))
-            {
-                throw new InvalidOperationException("smtp down");
-            }
-
-            Delivered.Enqueue(message.To);
-            return Task.CompletedTask;
-        }
     }
 }

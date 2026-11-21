@@ -13,21 +13,3 @@ public sealed class DataProtectionSecretProtector(IDataProtectionProvider provid
 
     public byte[] Unprotect(string protectedSecret) => _protector.Unprotect(Convert.FromBase64String(protectedSecret));
 }
-
-public sealed class DeploymentOptions
-{
-    public const string SectionName = "Deployment";
-
-    public string Id { get; set; } = string.Empty;
-}
-
-public sealed class DataProtectionCertificateOptions
-{
-    public const string SectionName = "DataProtection";
-
-    public string? CertificatePath { get; set; }
-
-    public string? CertificatePassword { get; set; }
-
-    public bool RequireCertificate { get; set; }
-}

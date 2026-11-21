@@ -157,10 +157,4 @@ public sealed class ConsumerApiTests(SqlServerFixture sql)
 
         return await consumer.CreateClient().SendAsync(request);
     }
-
-    private sealed class UnreachableHandler : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            throw new HttpRequestException("identity unreachable");
-    }
 }

@@ -17,21 +17,3 @@ public sealed class JwtOptions
 
     public List<PublicKeyOptions> AdditionalPublicKeys { get; set; } = [];
 }
-
-public sealed class SigningKeyOptions
-{
-    public string KeyId { get; set; } = string.Empty;
-
-    public string? PrivateKeyPath { get; set; }
-
-    public string? PrivateKeyPem { get; set; }
-}
-
-public sealed class PublicKeyOptions
-{
-    public string KeyId { get; set; } = string.Empty;
-
-    public string? PublicKeyPath { get; set; }
-
-    public string? PublicKeyPem { get; set; }
-}

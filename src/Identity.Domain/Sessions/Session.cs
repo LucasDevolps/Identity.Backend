@@ -2,19 +2,6 @@ using Identity.Domain.Users;
 
 namespace Identity.Domain.Sessions;
 
-public enum RefreshOutcome
-{
-    Rotated,
-    ReissuedWithinGrace,
-    SessionInactive,
-    ReuseDetected,
-}
-
-public sealed record RefreshResult(RefreshOutcome Outcome, RefreshToken? Token)
-{
-    public bool Succeeded => Token is not null;
-}
-
 public sealed class Session
 {
     public const int UserAgentMaxLength = 256;

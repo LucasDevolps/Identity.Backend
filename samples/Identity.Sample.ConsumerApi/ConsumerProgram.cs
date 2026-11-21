@@ -4,8 +4,6 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace Identity.Sample.ConsumerApi;
 
-public sealed class ConsumerApiMarker;
-
 public static class ConsumerProgram
 {
     public static async Task Main(string[] args)

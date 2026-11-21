@@ -7,10 +7,6 @@ using Microsoft.Extensions.Logging;
 
 namespace Identity.Infrastructure.Persistence;
 
-public sealed record MigrationSettings(TimeSpan WaitTimeout, TimeSpan LockTimeout, string? TargetMigration = null);
-
-public sealed record MigrationReport(IReadOnlyList<string> Applied, IReadOnlyList<string> AlreadyApplied);
-
 public sealed class MigrationRunner(ILogger<MigrationRunner> logger)
 {
     public const string LockResource = "identity:migrations";

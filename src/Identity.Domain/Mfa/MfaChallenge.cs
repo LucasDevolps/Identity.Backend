@@ -2,12 +2,6 @@ using Identity.Domain.Users;
 
 namespace Identity.Domain.Mfa;
 
-public enum MfaChallengeKind
-{
-    Verify = 1,
-    Enroll = 2,
-}
-
 public sealed class MfaChallenge
 {
     private MfaChallenge()
