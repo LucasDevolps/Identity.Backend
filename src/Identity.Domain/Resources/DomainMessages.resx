@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="MfaChallengeInvalid" xml:space="preserve">
+    <value>Desafios de MFA precisam de um hash SHA-256 e de validade positiva.</value>
+  </data>
+  <data name="MfaChallengeConsumed" xml:space="preserve">
+    <value>O desafio de MFA já foi usado.</value>
+  </data>
+  <data name="ResetTokenHash" xml:space="preserve">
+    <value>Tokens de redefinição são guardados como hash SHA-256.</value>
+  </data>
+  <data name="ResetTokenLifetime" xml:space="preserve">
+    <value>Tokens de redefinição precisam de validade positiva.</value>
+  </data>
+  <data name="ResetTokenConsumed" xml:space="preserve">
+    <value>O token já foi usado.</value>
+  </data>
+  <data name="RefreshTokenHash" xml:space="preserve">
+    <value>Tokens de renovação são guardados como hash SHA-256.</value>
+  </data>
+  <data name="SessionUserInactive" xml:space="preserve">
+    <value>Sessões só podem ser iniciadas para usuários ativos.</value>
+  </data>
+  <data name="SessionAuthenticationMethodsRequired" xml:space="preserve">
+    <value>É necessário ao menos um método de autenticação.</value>
+  </data>
+  <data name="RefreshTokenMismatch" xml:space="preserve">
+    <value>O token de renovação não pertence a esta sessão.</value>
+  </data>
+  <data name="SessionLifetimesPositive" xml:space="preserve">
+    <value>As durações da sessão precisam ser positivas.</value>
+  </data>
+  <data name="SessionIdleExceedsAbsolute" xml:space="preserve">
+    <value>O tempo de inatividade não pode exceder o prazo absoluto da sessão.</value>
+  </data>
+  <data name="SessionGraceRange" xml:space="preserve">
+    <value>A tolerância de reuso do refresh deve ficar entre zero e dois minutos.</value>
+  </data>
+  <data name="EmailInvalid" xml:space="preserve">
+    <value>O endereço de e-mail não é válido.</value>
+  </data>
+  <data name="LockoutAttemptsMinimum" xml:space="preserve">
+    <value>É preciso permitir ao menos uma tentativa com falha.</value>
+  </data>
+  <data name="LockoutWindowsPositive" xml:space="preserve">
+    <value>As janelas de bloqueio precisam ser positivas.</value>
+  </data>
+  <data name="RecoveryCodeInvalid" xml:space="preserve">
+    <value>Códigos de recuperação exigem sal de 16 bytes e hash SHA-256.</value>
+  </data>
+  <data name="DisplayNameLength" xml:space="preserve">
+    <value>O nome de exibição deve ter entre 1 e {0} caracteres.</value>
+  </data>
+  <data name="MfaAlreadyEnabled" xml:space="preserve">
+    <value>A autenticação multifator já está ativada.</value>
+  </data>
+  <data name="MfaEnrollmentNotStarted" xml:space="preserve">
+    <value>Não há cadastro de autenticador pendente.</value>
+  </data>
+  <data name="RecoveryCodesOwnership" xml:space="preserve">
+    <value>Os códigos de recuperação precisam pertencer ao usuário.</value>
+  </data>
+</root>

@@ -1,15 +1,19 @@
 using System.Security.Cryptography.X509Certificates;
 using System.Text.RegularExpressions;
 using Identity.Application.Abstractions;
+using Identity.Application.Localization;
 using Identity.Infrastructure.Email;
 using Identity.Infrastructure.Persistence;
 using Identity.Infrastructure.RateLimiting;
+using Identity.Infrastructure.Resources;
 using Identity.Infrastructure.Security;
 using Identity.Infrastructure.Telemetry;
+using Identity.Infrastructure.Turnstile;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using StackExchange.Redis;
 
@@ -22,13 +26,14 @@ public static partial class DependencyInjection
 
     public static IServiceCollection AddIdentityPersistence(this IServiceCollection services)
     {
+        services.AddOperatorLocale();
         services.AddDbContext<IdentityDbContext>((provider, options) => options.UseSqlServer(
             RequiredConnectionString(provider, IdentityConnectionName),
             sql => sql.MigrationsHistoryTable(IdentityDbContext.MigrationsHistoryTable, IdentityDbContext.Schema).CommandTimeout(30)));
         services.AddScoped<IIdentityDbContext>(provider => provider.GetRequiredService<IdentityDbContext>());
         services.AddOptions<DeploymentOptions>()
             .BindConfiguration(DeploymentOptions.SectionName)
-            .Validate(o => DeploymentIdPattern().IsMatch(o.Id), "Deployment:Id is required and must match ^[a-z0-9][a-z0-9-]{1,39}$.")
+            .ValidateLocalized(o => DeploymentIdPattern().IsMatch(o.Id), InfrastructureMessages.ResourceManager, nameof(InfrastructureMessages.OptionsDeploymentId))
             .ValidateOnStart();
         services.AddSingleton<IdentityTelemetry>();
         services.AddSingleton<ISecurityTelemetry>(provider => provider.GetRequiredService<IdentityTelemetry>());
@@ -37,15 +42,16 @@ public static partial class DependencyInjection
 
     public static IServiceCollection AddIdentitySecurity(this IServiceCollection services, IConfiguration configuration)
     {
+        services.AddOperatorLocale();
         services.AddOptions<JwtOptions>().BindConfiguration(JwtOptions.SectionName).ValidateOnStart();
         services.AddSingleton<IValidateOptions<JwtOptions>, JwtOptionsValidator>();
-        services.AddSingleton(provider => SigningKeyStore.Load(provider.GetRequiredService<IOptions<JwtOptions>>().Value));
+        services.AddSingleton(provider => SigningKeyStore.Load(provider.GetRequiredService<IOptions<JwtOptions>>().Value, provider.GetRequiredService<OperatorLocale>().Culture));
         services.AddSingleton<IAccessTokenIssuer, JwtAccessTokenIssuer>();
         services.AddSingleton<IAccessTokenReader, JwtAccessTokenReader>();
 
         services.AddOptions<PasswordHashingOptions>()
             .BindConfiguration(PasswordHashingOptions.SectionName)
-            .Validate(o => o.Iterations >= PasswordHashingOptions.MinimumIterations, "PasswordHashing:Iterations must be at least 100000.")
+            .ValidateLocalized(o => o.Iterations >= PasswordHashingOptions.MinimumIterations, InfrastructureMessages.ResourceManager, nameof(InfrastructureMessages.OptionsPasswordHashingIterations))
             .ValidateOnStart();
         services.AddSingleton<IPasswordHashing, PasswordHashing>();
 
@@ -54,7 +60,7 @@ public static partial class DependencyInjection
             .Configure<IOptions<DeploymentOptions>>((options, deployment) => options.ApplicationDiscriminator = $"identity:{deployment.Value.Id}");
         services.AddOptions<DataProtectionCertificateOptions>()
             .BindConfiguration(DataProtectionCertificateOptions.SectionName)
-            .Validate(o => !o.RequireCertificate || !string.IsNullOrWhiteSpace(o.CertificatePath), "DataProtection:CertificatePath is required when DataProtection:RequireCertificate is true.")
+            .ValidateLocalized(o => !o.RequireCertificate || !string.IsNullOrWhiteSpace(o.CertificatePath), InfrastructureMessages.ResourceManager, nameof(InfrastructureMessages.OptionsDataProtectionCertificate))
             .ValidateOnStart();
         var certificate = configuration.GetSection(DataProtectionCertificateOptions.SectionName).Get<DataProtectionCertificateOptions>();
         if (!string.IsNullOrWhiteSpace(certificate?.CertificatePath))
@@ -71,7 +77,7 @@ public static partial class DependencyInjection
     {
         services.AddOptions<SmtpOptions>()
             .BindConfiguration(SmtpOptions.SectionName)
-            .Validate(o => !string.IsNullOrWhiteSpace(o.Host) && !string.IsNullOrWhiteSpace(o.From), "Smtp:Host and Smtp:From are required.")
+            .ValidateLocalized(o => !string.IsNullOrWhiteSpace(o.Host) && !string.IsNullOrWhiteSpace(o.From), InfrastructureMessages.ResourceManager, nameof(InfrastructureMessages.OptionsSmtpRequired))
             .ValidateOnStart();
         services.AddSingleton<IEmailSender, SmtpEmailSender>();
         services.AddSingleton<EmailDispatcher>();
@@ -86,6 +92,7 @@ public static partial class DependencyInjection
 
     public static IServiceCollection AddIdentityRateLimiting(this IServiceCollection services)
     {
+        services.AddOperatorLocale();
         services.AddOptions<RateLimitingOptions>()
             .BindConfiguration(RateLimitingOptions.SectionName)
             .PostConfigure(options =>
@@ -94,11 +101,41 @@ public static partial class DependencyInjection
                 {
                     options.Policies.TryAdd(name, new RateLimitPolicyOptions { PermitLimit = limit, WindowSeconds = window });
                 }
+
+                foreach (var (name, mode) in RateLimitPolicies.DefaultFailureModes)
+                {
+                    if (options.Policies.TryGetValue(name, out var policy))
+                    {
+                        policy.RedisFailureMode ??= mode;
+                    }
+                }
             })
-            .Validate(o => o.Policies.Values.All(p => p.PermitLimit is >= 1 and <= 100_000 && p.WindowSeconds is >= 1 and <= 86_400), "RateLimiting policies need PermitLimit 1-100000 and WindowSeconds 1-86400.")
             .ValidateOnStart();
-        services.AddSingleton<MemoryRateLimitStore>();
-        services.AddSingleton<IConnectionMultiplexer>(provider =>
+        services.AddSingleton<IValidateOptions<RateLimitingOptions>, RateLimitingOptionsValidator>();
+        services.AddSingleton<RateLimitPartitioner>();
+        AddRedis(services);
+        services.AddSingleton<IRateLimitStore, RedisRateLimitStore>();
+        return services;
+    }
+
+    public static IServiceCollection AddIdentityTurnstile(this IServiceCollection services)
+    {
+        services.AddOperatorLocale();
+        services.AddOptions<TurnstileOptions>().BindConfiguration(TurnstileOptions.SectionName).ValidateOnStart();
+        services.AddSingleton<IValidateOptions<TurnstileOptions>, TurnstileOptionsValidator>();
+        AddRedis(services);
+        services.AddSingleton<TurnstileReplayGuard>();
+        services.AddHttpClient<ITurnstileVerifier, TurnstileVerifier>(client => client.Timeout = Timeout.InfiniteTimeSpan);
+        return services;
+    }
+
+    public static string RequiredConnectionString(IServiceProvider provider, string name) =>
+        provider.GetRequiredService<IConfiguration>().GetConnectionString(name) is { Length: > 0 } value
+            ? value
+            : throw new InvalidOperationException(provider.GetRequiredService<OperatorLocale>().Format(InfrastructureMessages.ResourceManager, nameof(InfrastructureMessages.ConnectionStringRequired), name));
+
+    private static void AddRedis(IServiceCollection services) =>
+        services.TryAddSingleton<IConnectionMultiplexer>(provider =>
         {
             var configuration = ConfigurationOptions.Parse(RequiredConnectionString(provider, RedisConnectionName));
             configuration.AbortOnConnectFail = false;
@@ -109,59 +146,7 @@ public static partial class DependencyInjection
             configuration.BacklogPolicy = BacklogPolicy.FailFast;
             return ConnectionMultiplexer.Connect(configuration);
         });
-        services.AddSingleton<IRateLimitStore>(provider => HasRedis(provider)
-            ? ActivatorUtilities.CreateInstance<RedisRateLimitStore>(provider)
-            : provider.GetRequiredService<MemoryRateLimitStore>());
-        return services;
-    }
-
-    public static bool HasRedis(IServiceProvider provider) =>
-        !string.IsNullOrWhiteSpace(provider.GetRequiredService<IConfiguration>().GetConnectionString(RedisConnectionName));
-
-    public static string RequiredConnectionString(IServiceProvider provider, string name) =>
-        provider.GetRequiredService<IConfiguration>().GetConnectionString(name) is { Length: > 0 } value
-            ? value
-            : throw new InvalidOperationException($"ConnectionStrings:{name} is required.");
 
     [GeneratedRegex("^[a-z0-9][a-z0-9-]{1,39}$", RegexOptions.CultureInvariant)]
     private static partial Regex DeploymentIdPattern();
-}
-
-public sealed class JwtOptionsValidator : IValidateOptions<JwtOptions>
-{
-    public ValidateOptionsResult Validate(string? name, JwtOptions options)
-    {
-        ArgumentNullException.ThrowIfNull(options);
-        var failures = new List<string>();
-        if (!Uri.TryCreate(options.Issuer, UriKind.Absolute, out _))
-        {
-            failures.Add("Jwt:Issuer must be an absolute URI.");
-        }
-
-        if (options.Audiences.Count == 0 || options.Audiences.Any(string.IsNullOrWhiteSpace))
-        {
-            failures.Add("Jwt:Audiences needs at least one non-empty audience.");
-        }
-
-        if (options.AccessTokenMinutes is < 1 or > 60)
-        {
-            failures.Add("Jwt:AccessTokenMinutes must be between 1 and 60.");
-        }
-
-        if (options.ClockSkewSeconds is < 0 or > 300)
-        {
-            failures.Add("Jwt:ClockSkewSeconds must be between 0 and 300.");
-        }
-
-        try
-        {
-            SigningKeyStore.Load(options);
-        }
-        catch (InvalidOperationException exception)
-        {
-            failures.Add(exception.Message);
-        }
-
-        return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
-    }
 }

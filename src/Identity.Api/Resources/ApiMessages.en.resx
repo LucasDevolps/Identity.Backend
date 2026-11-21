@@ -1,0 +1,249 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="ProblemInvalidCredentials" xml:space="preserve">
+    <value>Invalid credentials.</value>
+  </data>
+  <data name="ProblemInvalidRequest" xml:space="preserve">
+    <value>The request is not valid.</value>
+  </data>
+  <data name="ProblemInvalidPasswordOrCode" xml:space="preserve">
+    <value>The password or code is not valid.</value>
+  </data>
+  <data name="ProblemInvalidToken" xml:space="preserve">
+    <value>The token is invalid or expired.</value>
+  </data>
+  <data name="ProblemInvalidCode" xml:space="preserve">
+    <value>The code is not valid.</value>
+  </data>
+  <data name="ProblemPasswordPolicy" xml:space="preserve">
+    <value>The new password does not meet the policy.</value>
+  </data>
+  <data name="ProblemCannotTargetSelf" xml:space="preserve">
+    <value>Administrators cannot apply this action to themselves.</value>
+  </data>
+  <data name="ProblemSessionInvalid" xml:space="preserve">
+    <value>The session is no longer valid.</value>
+  </data>
+  <data name="ProblemMfaRequiredForAdministrators" xml:space="preserve">
+    <value>Administrators must keep MFA enabled.</value>
+  </data>
+  <data name="ProblemNotFound" xml:space="preserve">
+    <value>Not found.</value>
+  </data>
+  <data name="ProblemEmailInUse" xml:space="preserve">
+    <value>The e-mail address is already in use.</value>
+  </data>
+  <data name="ProblemLastAdministrator" xml:space="preserve">
+    <value>The last active administrator cannot be disabled.</value>
+  </data>
+  <data name="ProblemMfaAlreadyEnabled" xml:space="preserve">
+    <value>MFA is already enabled.</value>
+  </data>
+  <data name="ProblemMfaNotEnabled" xml:space="preserve">
+    <value>MFA is not enabled.</value>
+  </data>
+  <data name="ProblemMfaEnrollmentNotStarted" xml:space="preserve">
+    <value>Start the authenticator setup first.</value>
+  </data>
+  <data name="ProblemConflict" xml:space="preserve">
+    <value>The request conflicts with the current state.</value>
+  </data>
+  <data name="ProblemCsrfInvalid" xml:space="preserve">
+    <value>CSRF validation failed.</value>
+  </data>
+  <data name="ProblemRateLimited" xml:space="preserve">
+    <value>Too many requests. Wait for the time given in Retry-After.</value>
+  </data>
+  <data name="ProblemRateLimitUnavailable" xml:space="preserve">
+    <value>Rate limiting is temporarily unavailable. Try again shortly.</value>
+  </data>
+  <data name="ProblemTurnstileFailed" xml:space="preserve">
+    <value>The anti-bot verification failed. Complete the challenge again and retry.</value>
+  </data>
+  <data name="ProblemTurnstileUnavailable" xml:space="preserve">
+    <value>The anti-bot verification could not be completed right now. Try again shortly.</value>
+  </data>
+  <data name="ProblemUnauthorized" xml:space="preserve">
+    <value>Authentication is required.</value>
+  </data>
+  <data name="ProblemForbidden" xml:space="preserve">
+    <value>Access denied.</value>
+  </data>
+  <data name="ProblemMethodNotAllowed" xml:space="preserve">
+    <value>Method not allowed.</value>
+  </data>
+  <data name="ProblemUnsupportedMediaType" xml:space="preserve">
+    <value>Unsupported media type.</value>
+  </data>
+  <data name="ProblemInternalError" xml:space="preserve">
+    <value>An unexpected error occurred.</value>
+  </data>
+  <data name="ProblemGeneric" xml:space="preserve">
+    <value>The request could not be completed.</value>
+  </data>
+  <data name="ForgotPasswordAccepted" xml:space="preserve">
+    <value>If the account can receive e-mail, instructions to reset the password will be sent.</value>
+  </data>
+  <data name="ValidationRequired" xml:space="preserve">
+    <value>The '{0}' field is required.</value>
+  </data>
+  <data name="ValidationTooLong" xml:space="preserve">
+    <value>The '{0}' field must have at most {1} characters.</value>
+  </data>
+  <data name="ValidationInvalidEmail" xml:space="preserve">
+    <value>The '{0}' field must contain a valid e-mail address.</value>
+  </data>
+  <data name="ValidationExactlyOne" xml:space="preserve">
+    <value>Provide exactly one of '{0}' and '{1}'.</value>
+  </data>
+  <data name="PasswordRequired" xml:space="preserve">
+    <value>Provide the new password.</value>
+  </data>
+  <data name="PasswordTooShort" xml:space="preserve">
+    <value>The password must have at least {0} characters.</value>
+  </data>
+  <data name="PasswordTooLong" xml:space="preserve">
+    <value>The password must have at most {0} characters.</value>
+  </data>
+  <data name="PasswordTooSimple" xml:space="preserve">
+    <value>The password needs at least 4 different characters.</value>
+  </data>
+  <data name="PasswordCommon" xml:space="preserve">
+    <value>The password is too common.</value>
+  </data>
+  <data name="PasswordContainsEmail" xml:space="preserve">
+    <value>The password cannot contain the e-mail address.</value>
+  </data>
+  <data name="PasswordUnchanged" xml:space="preserve">
+    <value>The new password must be different from the current one.</value>
+  </data>
+  <data name="PasswordInvalid" xml:space="preserve">
+    <value>The password does not meet the policy.</value>
+  </data>
+  <data name="CliBootstrapUsage" xml:space="preserve">
+    <value>Usage: bootstrap-admin --email &lt;address&gt; [--display-name &lt;name&gt;] [--culture &lt;pt-BR|en&gt;] [--print-link]</value>
+  </data>
+  <data name="CliBootstrapDefaultDisplayName" xml:space="preserve">
+    <value>Administrator</value>
+  </data>
+  <data name="CliUnsupportedCulture" xml:space="preserve">
+    <value>Unsupported culture: {0}. Use pt-BR or en.</value>
+  </data>
+  <data name="CliAdministratorExists" xml:space="preserve">
+    <value>An administrator already exists. Use the administration API or the password recovery flow instead.</value>
+  </data>
+  <data name="CliBootstrapFailed" xml:space="preserve">
+    <value>Bootstrap failed: {0} {1}</value>
+  </data>
+  <data name="CliAdministratorCreated" xml:space="preserve">
+    <value>Administrator {0} created without a password. The activation link expires at {1:O}.</value>
+  </data>
+  <data name="CliActivationSent" xml:space="preserve">
+    <value>The activation link was sent to the administrator e-mail address.</value>
+  </data>
+  <data name="CliActivationFailed" xml:space="preserve">
+    <value>The activation e-mail could not be sent ({0}). Fix the SMTP settings and use POST /api/auth/password/forgot for this address.</value>
+  </data>
+  <data name="CliMigrationsConnectionRequired" xml:space="preserve">
+    <value>ConnectionStrings:Migrations is required for the migrate command.</value>
+  </data>
+  <data name="CliMigrationsUpToDate" xml:space="preserve">
+    <value>Database already up to date ({0} migrations applied).</value>
+  </data>
+  <data name="CliMigrationsApplied" xml:space="preserve">
+    <value>Applied {0} migration(s): {1}.</value>
+  </data>
+  <data name="CliMigrationFailed" xml:space="preserve">
+    <value>Migration failed: {0}: {1}</value>
+  </data>
+  <data name="CliHealthUnreachable" xml:space="preserve">
+    <value>unreachable: {0}</value>
+  </data>
+  <data name="HealthSqlUnreachable" xml:space="preserve">
+    <value>SQL Server is not reachable.</value>
+  </data>
+  <data name="HealthSqlPendingMigrations" xml:space="preserve">
+    <value>The database schema has pending migrations.</value>
+  </data>
+  <data name="HealthSqlFailed" xml:space="preserve">
+    <value>SQL Server check failed ({0}).</value>
+  </data>
+  <data name="HealthRateLimitingDisabled" xml:space="preserve">
+    <value>Rate limiting is disabled; Redis is not used.</value>
+  </data>
+  <data name="HealthRedisUnavailable" xml:space="preserve">
+    <value>Redis is unavailable: login answers 503 and the other policies apply their configured failure mode.</value>
+  </data>
+  <data name="StartupSchemaMissing" xml:space="preserve">
+    <value>The database schema is missing {0} migration(s). Run the migrator before starting the API.</value>
+  </data>
+  <data name="LogStartupSchemaUpToDate" xml:space="preserve">
+    <value>Database schema is up to date ({Count} migrations known).</value>
+  </data>
+  <data name="LogStartupSnapshotOff" xml:space="preserve">
+    <value>READ_COMMITTED_SNAPSHOT is off for the identity database; concurrent session checks can deadlock. Run deploy/sql/provision-database.sql or enable it.</value>
+  </data>
+  <data name="AuthTokenWithoutSession" xml:space="preserve">
+    <value>The token does not carry a valid subject and session.</value>
+  </data>
+  <data name="AuthSessionInactive" xml:space="preserve">
+    <value>The session is no longer active.</value>
+  </data>
+  <data name="AuthMalformedServiceCredentials" xml:space="preserve">
+    <value>Malformed service credentials.</value>
+  </data>
+  <data name="AuthInvalidServiceCredentials" xml:space="preserve">
+    <value>Invalid service credentials.</value>
+  </data>
+  <data name="OptionsSession" xml:space="preserve">
+    <value>Session options are invalid.</value>
+  </data>
+  <data name="OptionsLockout" xml:space="preserve">
+    <value>Lockout options are invalid.</value>
+  </data>
+  <data name="OptionsMfa" xml:space="preserve">
+    <value>Mfa options are invalid.</value>
+  </data>
+  <data name="OptionsPasswordPolicy" xml:space="preserve">
+    <value>PasswordPolicy options are invalid.</value>
+  </data>
+  <data name="OptionsPasswordResetLifetimes" xml:space="preserve">
+    <value>PasswordReset lifetimes are invalid.</value>
+  </data>
+  <data name="OptionsPasswordResetTemplates" xml:space="preserve">
+    <value>PasswordReset link templates must be absolute http(s) URLs that contain {token}.</value>
+  </data>
+  <data name="OptionsCookies" xml:space="preserve">
+    <value>Cookies options are invalid (__Host- cookies need Path=/ and no Domain; SameSite must be Strict or Lax).</value>
+  </data>
+  <data name="OptionsCookieNamesRequired" xml:space="preserve">
+    <value>Cookie names are required.</value>
+  </data>
+  <data name="OptionsCookieHostPrefix" xml:space="preserve">
+    <value>__Host- cookies require Path=/ and no Domain.</value>
+  </data>
+  <data name="OptionsCookieSameSite" xml:space="preserve">
+    <value>Cookies:SameSite must be Strict or Lax.</value>
+  </data>
+  <data name="OptionsCors" xml:space="preserve">
+    <value>Cors:AllowedOrigins must contain explicit origins (scheme://host[:port]) without wildcards or paths.</value>
+  </data>
+  <data name="OptionsReverseProxy" xml:space="preserve">
+    <value>ReverseProxy settings are invalid.</value>
+  </data>
+  <data name="OptionsServiceClients" xml:space="preserve">
+    <value>ServiceClients entries need an Id and a SHA-256 hex secret hash.</value>
+  </data>
+</root>

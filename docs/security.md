@@ -5,7 +5,7 @@
 | Método e rota | Autenticação | CSRF | Rate limit |
 | --- | --- | --- | --- |
 | `GET /api/auth/csrf` | anônimo | — | — |
-| `POST /api/auth/login` | anônimo | sim | `login` por IP |
+| `POST /api/auth/login` | anônimo + Turnstile (`turnstileToken`) | sim | `login` por IP, antes do Turnstile |
 | `POST /api/auth/login/mfa` | `mfaToken` | sim | `mfa` por IP |
 | `POST /api/auth/login/mfa/enrollment` e `/confirm` | `mfaToken` | sim | `mfa` por IP |
 | `POST /api/auth/refresh` | cookie de refresh | sim | `refresh` por IP |
@@ -22,9 +22,16 @@
 
 CSRF só nas rotas que usam o cookie de refresh. As rotas com Bearer não leem cookies.
 
+Ordem dos filtros em cada rota: rate limit → CSRF → validação do corpo (FluentValidation, `ValidateAsync` com o `CancellationToken` da requisição) → Turnstile (só no login) → caso de uso. Os validators (`src/Identity.Api/Validation`) cuidam de obrigatoriedade, tamanho, formato de e-mail e dependência entre campos (exatamente um entre `code` e `recoveryCode`). Regras que dependem de estado (credenciais, MFA, autorização, revogação, política de senha com o e-mail do usuário) ficam nos handlers e no domínio. Um corpo inválido recebe `400 invalid_request` com `errors` (campos) e `fieldErrors` (`field`, `code`, `message` localizada) e não chega ao caso de uso.
+
+### Rate limit
+
+Contadores de janela fixa no Redis, compartilhados por todas as réplicas de uma implantação. Cada requisição executa um script Lua (`INCR` + `PEXPIRE` + `PTTL`) que incrementa o contador e define a expiração de forma atômica, então réplicas concorrentes nunca ultrapassam o limite. A chave é `identity:<Deployment__Id>:rl:<política>:<ip ou u>:<HMAC-SHA256>`: o IP (já resolvido pela política de proxies confiáveis) ou o id do usuário passa por HMAC com `RateLimiting__PartitionKey`, sem e-mail, token nem IP em claro. Limite atingido: `429 rate_limited` com `Retry-After` igual ao tempo restante da janela. Um cliente não escolhe a própria partição: `X-Forwarded-For` só vale quando a conexão vem de `ReverseProxy__KnownProxies` (teste `Client_cannot_pick_its_partition_with_forwarding_headers` e `resilience_test.py` pelo Caddy). Comportamento com o Redis fora do ar em [deployment.md](deployment.md#redis-indisponível).
+
 ## Credenciais
 
-- **Respostas genéricas.** Conta inexistente, senha errada, conta bloqueada, conta desativada e conta sem senha recebem o mesmo `401 {"title":"Invalid credentials.","code":"invalid_credentials"}`. Para conta inexistente a API verifica um hash fictício com os mesmos parâmetros, para o custo do PBKDF2 não denunciar contas.
+- **Desafio anti-robô.** O login exige um token do Cloudflare Turnstile, conferido no Siteverify depois do rate limit e antes das credenciais. Desafio recusado: `400 turnstile_failed`; validação impossível: `503 turnstile_unavailable`. Detalhes em [turnstile.md](turnstile.md).
+- **Respostas genéricas.** Conta inexistente, senha errada, conta bloqueada, conta desativada e conta sem senha recebem o mesmo `401` com `code` `invalid_credentials` (título localizado, por exemplo `{"title":"Credenciais inválidas.","code":"invalid_credentials"}`). Para conta inexistente a API verifica um hash fictício com os mesmos parâmetros, para o custo do PBKDF2 não denunciar contas.
 - **Bloqueio por conta.** `Lockout__MaxFailedAttempts` falhas dentro de `FailureWindowMinutes` bloqueiam por `LockoutMinutes`, inclusive para a senha correta, sem `Retry-After` e sem revelar o bloqueio. Expira sozinho; falhas durante o bloqueio não o prolongam. Risco residual: quem conhece um e-mail pode bloqueá-lo de propósito; o rate limit por IP reduz esse abuso.
 - **Hash.** `PasswordHasher<TUser>` em modo IdentityV3, `PasswordHashing__Iterations` explícito; hashes mais fracos são regravados no login (`SuccessRehashNeeded`).
 - **Política.** 12 a 128 pontos de código, ao menos 4 caracteres distintos, sem senhas comuns da lista local e sem a parte local do e-mail. Login não aplica a política (credenciais antigas continuam válidas).
@@ -64,10 +71,10 @@ CSRF só nas rotas que usam o cookie de refresh. As rotas com Bearer não leem c
 ### Contrato de armazenamento no cliente web
 
 1. `GET /api/auth/csrf` com `credentials: "include"`; guarde `csrfToken` **só em memória**.
-2. `POST /api/auth/login` com `X-CSRF-TOKEN` e `credentials: "include"`, **sem** `Authorization`. O refresh fica no cookie `HttpOnly` (inacessível ao JavaScript). Guarde o `accessToken` **só em memória** (nunca `localStorage`, `sessionStorage` ou IndexedDB).
+2. Renderize o widget do Turnstile e envie `POST /api/auth/login` com `{email, password, turnstileToken}`, `X-CSRF-TOKEN` e `credentials: "include"`, **sem** `Authorization`. Chame `turnstile.reset()` depois de qualquer resposta. O refresh fica no cookie `HttpOnly` (inacessível ao JavaScript). Guarde o `accessToken` **só em memória** (nunca `localStorage`, `sessionStorage` ou IndexedDB).
 3. Obtenha o perfil em `GET /api/auth/me`; não reconstrua o perfil decodificando o JWT.
 4. Após recarregar a página: novo `csrf`, `POST /api/auth/refresh`, depois `/me`.
-5. `401` em `refresh`: limpe o estado e mande para o login. `401` em outra rota: tente uma renovação; se ela falhar, login. `403`: sem permissão, sem encerrar a sessão. `429`: respeite `Retry-After`.
+5. `401` em `refresh`: limpe o estado e mande para o login. `401` em outra rota: tente uma renovação; se ela falhar, login. `403`: sem permissão, sem encerrar a sessão. `429`: respeite `Retry-After`. `400 turnstile_failed`: novo desafio. `503` (`rate_limit_unavailable` ou `turnstile_unavailable`): erro temporário. Trate erros pelo `code`; os textos dependem de `Accept-Language` ([localization.md](localization.md)).
 
 ### Uma única renovação em andamento, inclusive entre abas
 

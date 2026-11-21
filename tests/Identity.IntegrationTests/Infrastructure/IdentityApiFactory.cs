@@ -1,9 +1,7 @@
-using System.Collections.Concurrent;
-using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using Identity.Application.Abstractions;
-using Microsoft.AspNetCore.Builder;
+using Identity.Infrastructure.Turnstile;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -32,7 +30,7 @@ public sealed class IdentityApiFactory : WebApplicationFactory<Program>
         Settings = new Dictionary<string, string?>(StringComparer.Ordinal)
         {
             ["ConnectionStrings:Identity"] = connectionString,
-            ["ConnectionStrings:Redis"] = redisConnection ?? string.Empty,
+            ["ConnectionStrings:Redis"] = redisConnection ?? RedisFixture.Shared,
             ["Deployment:Id"] = "test",
             ["Jwt:Issuer"] = Issuer,
             ["Jwt:Audiences:0"] = Audience,
@@ -48,6 +46,11 @@ public sealed class IdentityApiFactory : WebApplicationFactory<Program>
             ["ServiceClients:Clients:0:SecretSha256"] = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(ServiceClientSecret))),
             ["InternalEndpoints:RequiredHost"] = string.Empty,
             ["ReverseProxy:KnownProxies:0"] = "10.0.0.1",
+            ["Turnstile:Enabled"] = "true",
+            ["Turnstile:SecretKey"] = FakeSiteverify.Secret,
+            ["Turnstile:ExpectedAction"] = FakeSiteverify.Action,
+            ["Turnstile:ExpectedHostnames:0"] = FakeSiteverify.Hostname,
+            ["Turnstile:TimeoutSeconds"] = "1",
             ["Logging:LogLevel:Default"] = "Information",
             ["Logging:LogLevel:Microsoft.EntityFrameworkCore"] = "Warning",
         };
@@ -67,6 +70,8 @@ public sealed class IdentityApiFactory : WebApplicationFactory<Program>
     public TestEmailSender Emails { get; } = new();
 
     public LogCapture Logs { get; } = new();
+
+    public FakeSiteverify Siteverify { get; } = new();
 
     public IdentityApiFactory With(string key, string? value)
     {
@@ -111,6 +116,7 @@ public sealed class IdentityApiFactory : WebApplicationFactory<Program>
             services.AddSingleton<TimeProvider>(Clock);
             services.AddSingleton<IEmailSender>(Emails);
             services.AddSingleton<Microsoft.AspNetCore.Hosting.IStartupFilter>(new RemoteIpStartupFilter());
+            services.AddHttpClient<ITurnstileVerifier, TurnstileVerifier>().ConfigurePrimaryHttpMessageHandler(() => Siteverify);
         });
     }
 
@@ -118,99 +124,5 @@ public sealed class IdentityApiFactory : WebApplicationFactory<Program>
     {
         using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         return key.ExportPkcs8PrivateKeyPem();
-    }
-
-    private sealed class RemoteIpStartupFilter : Microsoft.AspNetCore.Hosting.IStartupFilter
-    {
-        public Action<Microsoft.AspNetCore.Builder.IApplicationBuilder> Configure(Action<Microsoft.AspNetCore.Builder.IApplicationBuilder> next) => app =>
-        {
-            app.Use((Microsoft.AspNetCore.Http.HttpContext context, Microsoft.AspNetCore.Http.RequestDelegate nextMiddleware) =>
-            {
-                var header = context.Request.Headers[RemoteIpHeader].ToString();
-                context.Connection.RemoteIpAddress = IPAddress.Parse(string.IsNullOrEmpty(header) ? DefaultRemoteIp : header);
-                return nextMiddleware(context);
-            });
-            next(app);
-        };
-    }
-}
-
-public sealed class TestEmailSender : IEmailSender
-{
-    private readonly ConcurrentQueue<EmailMessage> _messages = new();
-
-    public IReadOnlyList<EmailMessage> Messages => _messages.ToList();
-
-    public Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
-    {
-        _messages.Enqueue(message);
-        return Task.CompletedTask;
-    }
-
-    public async Task<EmailMessage> WaitForAsync(string to, string subjectFragment, int skip = 0)
-    {
-        for (var attempt = 0; attempt < 100; attempt++)
-        {
-            var match = _messages.Where(m => m.To == to && m.Subject.Contains(subjectFragment, StringComparison.Ordinal)).Skip(skip).FirstOrDefault();
-            if (match is not null)
-            {
-                return match;
-            }
-
-            await Task.Delay(50);
-        }
-
-        throw new TimeoutException($"No e-mail '{subjectFragment}' was delivered.");
-    }
-
-    public static string TokenFrom(EmailMessage message)
-    {
-        var marker = message.TextBody.IndexOf("#token=", StringComparison.Ordinal);
-        var start = marker + "#token=".Length;
-        var end = message.TextBody.IndexOf('\n', start);
-        return Uri.UnescapeDataString(message.TextBody[start..(end < 0 ? message.TextBody.Length : end)].Trim());
-    }
-}
-
-public sealed class LogCapture : ILoggerProvider
-{
-    private readonly ConcurrentQueue<string> _entries = new();
-
-    public IReadOnlyList<string> Entries => _entries.ToList();
-
-    public ILogger CreateLogger(string categoryName) => new CapturingLogger(categoryName, _entries);
-
-    public void Dispose()
-    {
-    }
-
-    private sealed class CapturingLogger(string category, ConcurrentQueue<string> entries) : ILogger
-    {
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull
-        {
-            entries.Enqueue($"{category} scope {state}");
-            return null;
-        }
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
-        {
-            var builder = new StringBuilder().Append(category).Append(' ').Append(logLevel).Append(' ').Append(formatter(state, exception));
-            if (state is IEnumerable<KeyValuePair<string, object?>> values)
-            {
-                foreach (var (key, value) in values)
-                {
-                    builder.Append(" | ").Append(key).Append('=').Append(value);
-                }
-            }
-
-            if (exception is not null)
-            {
-                builder.Append(" | exception=").Append(exception);
-            }
-
-            entries.Enqueue(builder.ToString());
-        }
     }
 }

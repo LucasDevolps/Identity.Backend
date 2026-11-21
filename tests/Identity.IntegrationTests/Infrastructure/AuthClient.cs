@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using System.Text.Json;
 
 namespace Identity.IntegrationTests.Infrastructure;
@@ -19,6 +18,8 @@ public sealed class AuthClient(HttpClient http)
     public string? RemoteIp { get; set; }
 
     public string? ForwardedFor { get; set; }
+
+    public string? AcceptLanguage { get; set; }
 
     public async Task<(string Cookie, string Token)> CsrfAsync()
     {
@@ -55,7 +56,8 @@ public sealed class AuthClient(HttpClient http)
         return await Http.SendAsync(request);
     }
 
-    public Task<HttpResponseMessage> LoginAsync(string email, string password) => PostWithCsrfAsync("/api/auth/login", new { email, password });
+    public Task<HttpResponseMessage> LoginAsync(string email, string password, string? turnstileToken = null) =>
+        PostWithCsrfAsync("/api/auth/login", new { email, password, turnstileToken = turnstileToken ?? FakeSiteverify.Valid() });
 
     public Task<HttpResponseMessage> RefreshAsync() => PostWithCsrfAsync("/api/auth/refresh");
 
@@ -77,6 +79,13 @@ public sealed class AuthClient(HttpClient http)
         var response = await Http.SendAsync(request);
         await CaptureAsync(response);
         return response;
+    }
+
+    public async Task<HttpResponseMessage> PostRawJsonAsync(string path, string json)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json") };
+        ApplyNetwork(request);
+        return await Http.SendAsync(request);
     }
 
     public static async Task<JsonElement> JsonAsync(HttpResponseMessage response)
@@ -114,6 +123,11 @@ public sealed class AuthClient(HttpClient http)
         if (ForwardedFor is not null)
         {
             request.Headers.Add("X-Forwarded-For", ForwardedFor);
+        }
+
+        if (AcceptLanguage is not null)
+        {
+            request.Headers.TryAddWithoutValidation("Accept-Language", AcceptLanguage);
         }
     }
 

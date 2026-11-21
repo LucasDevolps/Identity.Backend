@@ -6,7 +6,7 @@ Modelo de implantação: **uma instância e um banco por cliente**, todos com a 
 
 | Recurso | Implementação |
 | --- | --- |
-| Login | e-mail + senha, resposta genérica, hash fictício para conta inexistente, bloqueio temporário por conta |
+| Login | e-mail + senha + Cloudflare Turnstile, resposta genérica, hash fictício para conta inexistente, bloqueio temporário por conta |
 | Senhas | `PasswordHasher` do ASP.NET Core Identity (PBKDF2-HMAC-SHA512, 210.000 iterações por padrão, rehash no login) |
 | MFA | TOTP (RFC 6238) + 10 códigos de recuperação de uso único; obrigatório para administradores por configuração |
 | Access token | JWT `at+jwt` assinado com chave assimétrica (ES256 ou RS256), `kid`, vida curta (10 min), JWKS público |
@@ -14,7 +14,9 @@ Modelo de implantação: **uma instância e um banco por cliente**, todos com a 
 | Navegador | refresh em cookie `__Host-` `HttpOnly`/`Secure`/`SameSite=Strict`, antiforgery, CORS explícito, `Cache-Control: no-store` |
 | Recuperação | token aleatório de 256 bits, 15 min, uso único, hash no banco, revoga sessões; e-mail via SMTP configurável |
 | Administração | criação de usuários sem senha (ativação por e-mail), desativação com revogação das sessões, primeiro admin por CLI |
-| Escala | rate limiting com contador compartilhado no Redis, Data Protection compartilhado no SQL Server e cifrado com certificado |
+| Escala | rate limiting atômico com contador compartilhado no Redis (sem contador local), Data Protection compartilhado no SQL Server e cifrado com certificado |
+| Idiomas | `pt-BR` (padrão) e `en` por `Accept-Language`, com `.resx`; códigos de erro estáveis |
+| Validação | FluentValidation antes dos casos de uso, `fieldErrors` com código e mensagem localizada |
 | Operação | health checks de liveness/readiness, logs JSON estruturados, métricas e traces OpenTelemetry, migrations automáticas |
 
 OpenID Connect, OAuth como servidor de autorização, login social e SSO ficam para uma fase futura. O fluxo é próprio e **não** se apresenta como OAuth 2.0/OIDC.
@@ -24,9 +26,9 @@ OpenID Connect, OAuth como servidor de autorização, login social e SSO ficam p
 Pré-requisitos: Docker com Compose v2, `openssl` e `python3` (para o script de inicialização e o smoke test).
 
 ```bash
-bash deploy/scripts/init-local.sh          # cria .env com segredos aleatórios e secrets/ (chave ES256 e certificado do Data Protection)
+bash deploy/scripts/init-local.sh          # cria .env com segredos aleatórios e secrets/ (chave ES256, certificado do Data Protection, chave de teste do Turnstile)
 docker compose up -d --build               # SQL Server → provisionamento → migrations → API → proxy HTTPS
-docker compose --profile sample up -d      # opcional: API consumidora de exemplo em http://127.0.0.1:8090
+docker compose --profile sample up -d      # opcional: API consumidora e página de login de exemplo (Turnstile) em https://localhost:8443/sample/
 ```
 
 Endereços locais (somente em `127.0.0.1`):
@@ -35,6 +37,7 @@ Endereços locais (somente em `127.0.0.1`):
 | --- | --- |
 | API (HTTPS via Caddy, CA local) | `https://localhost:8443` |
 | Caixa de e-mail local (Mailpit) | `http://127.0.0.1:8025` |
+| Página de login de exemplo (Turnstile com chaves de teste, MFA, chamada à API consumidora) | `https://localhost:8443/sample/` |
 | API consumidora de exemplo | `http://127.0.0.1:8090` |
 
 SQL Server e Redis ficam só na rede interna `backend` do Compose, sem porta publicada.
@@ -51,8 +54,10 @@ Smoke test ponta a ponta contra a stack em execução:
 
 ```bash
 docker compose exec -T proxy cat /data/caddy/pki/authorities/local/root.crt > /tmp/caddy-root.crt
-python3 deploy/scripts/smoke_test.py --cafile /tmp/caddy-root.crt
+python3 deploy/scripts/smoke_test.py --cafile /tmp/caddy-root.crt --state-file /tmp/identity-smoke.json
 ```
+
+Duas réplicas, rate limit compartilhado, Redis fora do ar e Turnstile com o Siteverify real: [docs/testing.md](docs/testing.md#validação-da-stack-por-https).
 
 ## Testes e cobertura
 
@@ -84,7 +89,10 @@ docs/                        arquitetura, configuração, implantação, seguran
 - [Segurança: fluxos, cookies, CSRF, CORS, contrato do cliente web](docs/security.md)
 - [Integração de uma nova API consumidora](docs/integration.md)
 - [Testes e cobertura](docs/testing.md)
-- [Cloudflare (opcional, custo zero)](docs/cloudflare.md)
+- [Cloudflare Turnstile no login](docs/turnstile.md)
+- [Idiomas (pt-BR e en)](docs/localization.md)
+- [Mudanças para clientes e operadores](docs/client-changes.md)
+- [Cloudflare Tunnel (opcional, custo zero)](docs/cloudflare.md)
 
 ## Referência
 

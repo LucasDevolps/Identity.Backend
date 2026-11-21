@@ -74,7 +74,9 @@ jobs:
   compose:
     name: Docker Compose end-to-end
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
+    env:
+      COMPOSE_FILE: compose.yaml:compose.replicas.yaml
     steps:
       - name: Checkout (actions/checkout v7.0.1)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -86,28 +88,33 @@ jobs:
 
       - name: Validate compose files
         run: |
-          docker compose config --quiet
+          docker compose --profile sample config --quiet
           CLOUDFLARE_TUNNEL_TOKEN=placeholder docker compose -f compose.yaml -f compose.cloudflare.yaml config --quiet
 
       - name: Start the stack on an empty database
         run: |
           docker compose --profile sample up -d --build
           bash deploy/scripts/wait-healthy.sh identity-api 300
+          bash deploy/scripts/wait-healthy.sh identity-api-2 300
           docker compose logs migrator | tee migrator-first.log
-          grep -q "Applied 2 migration(s)" migrator-first.log
+          grep -q "2 migration(s) aplicada(s)" migrator-first.log
 
       - name: End-to-end smoke test over HTTPS
         run: |
           docker compose exec -T proxy cat /data/caddy/pki/authorities/local/root.crt > caddy-root.crt
-          python3 deploy/scripts/smoke_test.py --cafile caddy-root.crt
+          python3 deploy/scripts/smoke_test.py --cafile caddy-root.crt --state-file "$RUNNER_TEMP/smoke-state.json"
 
       - name: Restart on the already migrated database
         run: |
-          docker compose up -d --force-recreate migrator identity-api
+          docker compose up -d --force-recreate migrator identity-api identity-api-2
           test "$(docker inspect --format '{{.State.ExitCode}}' "$(docker compose ps -aq migrator)")" = "0"
           bash deploy/scripts/wait-healthy.sh identity-api 300
+          bash deploy/scripts/wait-healthy.sh identity-api-2 300
           docker compose logs migrator | tee migrator-second.log
-          grep -q "Database already up to date" migrator-second.log
+          grep -q "já está atualizado" migrator-second.log
+
+      - name: Two replicas, Redis outage and Turnstile with the real Siteverify
+        run: python3 deploy/scripts/resilience_test.py --cafile caddy-root.crt --state-file "$RUNNER_TEMP/smoke-state.json"
 
       - name: Verify SQL Server and Redis are not published
         run: |

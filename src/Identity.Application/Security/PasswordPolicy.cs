@@ -12,6 +12,7 @@ public sealed class PasswordPolicy(IOptions<PasswordPolicyOptions> options)
     public const string TooSimple = "password_too_simple";
     public const string Common = "password_common";
     public const string ContainsEmail = "password_contains_email";
+    public const string Unchanged = "password_unchanged";
 
     private static readonly HashSet<string> CommonPasswords = new(StringComparer.OrdinalIgnoreCase)
     {

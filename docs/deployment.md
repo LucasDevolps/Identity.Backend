@@ -92,24 +92,27 @@ Usado pelo antiforgery e pela proteção dos segredos TOTP. As chaves ficam na t
 
 ## Redis indisponível
 
-O Redis guarda só contadores de rate limiting (usuários e sessões ficam no SQL Server). Se ele cair:
+O Redis é a única fonte dos contadores de rate limit e guarda o registro de tokens Turnstile já usados (usuários e sessões ficam no SQL Server). Não existe mais contador em memória: com várias réplicas, um contador local multiplicaria o limite pelo número de réplicas. Se o Redis cair:
 
-| `RateLimiting__RedisFailureMode` | Comportamento |
-| --- | --- |
-| `LocalFallback` (padrão) | cada réplica passa a contar localmente (limite efetivo vezes o número de réplicas); readiness fica `Degraded` (HTTP 200); métrica `identity.rate_limit.store_failures` e log de aviso. |
-| `FailClosed` | rotas sensíveis respondem `503`; readiness `503`. |
-| `FailOpen` | sem limite até o Redis voltar. |
+| Rota | Política | Comportamento |
+| --- | --- | --- |
+| `POST /api/auth/login` | `login` | **sempre** `503 rate_limit_unavailable` com `Retry-After: 30` e mensagem localizada; a Cloudflare não é chamada. |
+| `POST /api/auth/refresh` | `refresh` | `FailOpen` por padrão: a renovação continua para não derrubar sessões válidas; a rotação e a detecção de reuso seguem no SQL Server. |
+| `/api/auth/login/mfa*` | `mfa` | `FailClosed` por padrão (`503`). O desafio já tem limite próprio de tentativas no SQL Server. |
+| `/api/account/mfa/*`, `password/change` | `mfa`, `password-change` (por usuário) | `FailClosed` por padrão (`503`). |
+| `password/forgot`, `password/reset` | `password-forgot`, `password-reset` | `FailClosed` por padrão (`503`). |
+| `logout`, `logout-all`, `me`, `/api/admin/*`, `/internal/*`, JWKS, health | sem rate limit | continuam funcionando. |
 
-O bloqueio por conta no SQL Server continua valendo em todos os modos.
+O padrão vem de `RateLimiting__RedisFailureMode` (`FailClosed`) e pode ser trocado por política em `RateLimiting__Policies__<nome>__RedisFailureMode`, exceto no `login`. Durante a queda, `/health/ready` responde `Degraded` (HTTP 200), para o orquestrador não tirar de circulação réplicas que ainda atendem as rotas acima; métrica `identity.rate_limit.store_failures{policy}` e log de aviso com `Policy` e `FailureMode`. A conexão com o Redis é aberta na inicialização e se restabelece sozinha quando ele volta (`resilience_test.py` para e religa o Redis da stack). O Redis do Compose não persiste dados: ao reiniciar, os contadores recomeçam. O bloqueio por conta no SQL Server continua valendo em todos os casos.
 
 ## Proxies confiáveis
 
-`X-Forwarded-For` e `X-Forwarded-Proto` só são aceitos de `ReverseProxy__KnownProxies`/`KnownNetworks`, com `ForwardLimit=1` (vale só o valor mais à direita, anexado pelo proxy imediato). No Compose, o Caddy e o `cloudflared` têm IPs fixos na rede `edge` e são os únicos confiáveis. Sem proxy configurado, esses cabeçalhos são ignorados (teste `Forwarded_for_is_honored_only_from_trusted_proxies`).
+`X-Forwarded-For` e `X-Forwarded-Proto` só são aceitos de `ReverseProxy__KnownProxies`/`KnownNetworks`, com `ForwardLimit=1` (vale só o valor mais à direita, anexado pelo proxy imediato). No Compose, o Caddy e o `cloudflared` têm IPs fixos na rede `edge` e são os únicos confiáveis; o Caddy substitui o `X-Forwarded-For` recebido do cliente pelo endereço real da conexão. Sem proxy configurado, esses cabeçalhos são ignorados (testes `Forwarded_for_is_honored_only_from_trusted_proxies` e `Client_cannot_pick_its_partition_with_forwarding_headers`). É esse endereço que define a partição do rate limit e o `remoteip` enviado ao Turnstile.
 
 ## Observabilidade
 
-- `/health/live`: só o processo. `/health/ready`: SQL Server alcançável e sem migration pendente, Redis (`Degraded` se ausente).
+- `/health/live`: só o processo. `/health/ready`: SQL Server alcançável e sem migration pendente, Redis (`Degraded` se indisponível ou com o rate limit desligado).
 - Logs JSON no console (`Logging__Console__FormatterName=json`) e via OpenTelemetry quando `OTEL_EXPORTER_OTLP_ENDPOINT` estiver definido.
 - Traces: ASP.NET Core, HttpClient e SqlClient, mais eventos `identity.security_event` no span da requisição.
-- Métricas: `identity.security.events{event,outcome}`, `identity.rate_limit.rejections{policy}`, `identity.rate_limit.store_failures{policy}`, além das métricas de ASP.NET Core e runtime. Nenhum identificador pessoal (usuário, e-mail, IP) é usado como label.
+- Métricas: `identity.security.events{event,outcome}`, `identity.rate_limit.rejections{policy}`, `identity.rate_limit.store_failures{policy}`, `identity.turnstile.verifications{outcome,reason}`, além das métricas de ASP.NET Core e runtime. Nenhum identificador pessoal (usuário, e-mail, IP) é usado como label.
 - Auditoria persistida em `auth.AuditEvents`: login (sucesso, falha, bloqueio, MFA), bloqueio de conta, renovação (rotação, reemissão, reuso), logout, revogações, troca e recuperação de senha, MFA, criação/desativação de usuários e bootstrap.

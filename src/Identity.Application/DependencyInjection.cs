@@ -10,6 +10,7 @@ public static class DependencyInjection
     {
         services.AddSingleton<PasswordPolicy>();
         services.AddSingleton<PasswordLinks>();
+        services.AddSingleton<EmailComposer>();
         services.AddScoped<AuditTrail>();
         services.AddScoped<SessionIssuer>();
         services.AddScoped<SessionRevoker>();

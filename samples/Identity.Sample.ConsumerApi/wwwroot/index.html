@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Identity · login de exemplo</title>
+  <link rel="stylesheet" href="login.css">
+  <script src="login.js"></script>
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad" async defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1 data-text="title"></h1>
+      <label class="language"><span data-text="language"></span>
+        <select id="language">
+          <option value="pt-BR">Português (Brasil)</option>
+          <option value="en">English</option>
+        </select>
+      </label>
+    </header>
+
+    <form id="login-form" autocomplete="on">
+      <label><span data-text="email"></span><input id="email" type="email" autocomplete="username" required></label>
+      <label><span data-text="password"></span><input id="password" type="password" autocomplete="current-password" required></label>
+      <div id="turnstile"></div>
+      <button id="login-button" type="submit" disabled data-text="signIn"></button>
+    </form>
+
+    <form id="enrollment-form" hidden>
+      <p data-text="enrollmentIntro"></p>
+      <code id="enrollment-secret"></code>
+      <label><span data-text="code"></span><input id="enrollment-code" inputmode="numeric" autocomplete="one-time-code" required></label>
+      <button type="submit" data-text="confirm"></button>
+    </form>
+
+    <form id="mfa-form" hidden>
+      <p data-text="mfaIntro"></p>
+      <label><span data-text="code"></span><input id="mfa-code" inputmode="numeric" autocomplete="one-time-code" required></label>
+      <button type="submit" data-text="confirm"></button>
+    </form>
+
+    <section id="session" hidden>
+      <p data-text="signedIn"></p>
+      <div class="actions">
+        <button id="orders-button" type="button" data-text="callConsumer"></button>
+        <button id="refresh-button" type="button" data-text="refresh"></button>
+        <button id="logout-button" type="button" data-text="logout"></button>
+      </div>
+    </section>
+
+    <pre id="output" role="status" aria-live="polite"></pre>
+  </main>
+</body>
+</html>

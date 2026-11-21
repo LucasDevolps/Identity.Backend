@@ -88,7 +88,7 @@ public sealed class SecretsTests(SqlServerFixture sql)
             .ToList();
 
         Assert.True(factory.Logs.Entries.Count > 50);
-        Assert.Contains(factory.Logs.Entries, e => e.Contains("Security event", StringComparison.Ordinal));
+        Assert.Contains(factory.Logs.Entries, e => e.Contains("Evento de segurança", StringComparison.Ordinal));
         foreach (var secret in secrets.Distinct())
         {
             Assert.DoesNotContain(haystacks, entry => entry.Contains(secret, StringComparison.Ordinal));

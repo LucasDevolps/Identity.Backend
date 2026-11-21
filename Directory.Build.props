@@ -9,5 +9,7 @@
     <EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild>
     <NoWarn>$(NoWarn);CA1707;CA1848;CA1873;CA2007;CA1062;CA1031;CA1515;CA1716;CA1056;CA1054;CA1055;CA1308;CA1819;CA2227;CA1002;CA1034;CA1724;CA1711;CA1305;CA1863;CA5394;CA2016;CA1859</NoWarn>
     <Deterministic>true</Deterministic>
+    <NeutralLanguage>pt-BR</NeutralLanguage>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
 </Project>

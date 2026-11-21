@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Security.Cryptography;
+using Identity.Infrastructure.Resources;
 using Microsoft.IdentityModel.Tokens;
 
 namespace Identity.Infrastructure.Security;
@@ -23,17 +25,18 @@ public sealed class SigningKeyStore
 
     public IReadOnlyList<IReadOnlyDictionary<string, string>> PublicJsonWebKeys { get; }
 
-    public static SigningKeyStore Load(JwtOptions options)
+    public static SigningKeyStore Load(JwtOptions options, CultureInfo? culture = null)
     {
         ArgumentNullException.ThrowIfNull(options);
+        culture ??= CultureInfo.CurrentUICulture;
         var signing = options.SigningKey;
         if (string.IsNullOrWhiteSpace(signing.KeyId))
         {
-            throw new InvalidOperationException("Jwt:SigningKey:KeyId is required.");
+            throw Error(culture, nameof(InfrastructureMessages.SigningKeyIdRequired));
         }
 
-        var privatePem = ReadPem(signing.PrivateKeyPem, signing.PrivateKeyPath, "Jwt:SigningKey");
-        var (signingKey, publicKey, algorithm) = LoadPrivate(privatePem, signing.KeyId);
+        var privatePem = ReadPem(signing.PrivateKeyPem, signing.PrivateKeyPath, "Jwt:SigningKey", culture);
+        var (signingKey, publicKey, algorithm) = LoadPrivate(privatePem, signing.KeyId, culture);
         var validation = new List<SecurityKey> { publicKey };
         var jwks = new List<IReadOnlyDictionary<string, string>> { ToJwk(publicKey, algorithm) };
         var ids = new HashSet<string>(StringComparer.Ordinal) { signing.KeyId };
@@ -42,11 +45,11 @@ public sealed class SigningKeyStore
         {
             if (string.IsNullOrWhiteSpace(additional.KeyId) || !ids.Add(additional.KeyId))
             {
-                throw new InvalidOperationException("Every Jwt:AdditionalPublicKeys entry needs a unique KeyId.");
+                throw Error(culture, nameof(InfrastructureMessages.SigningKeyDuplicateId));
             }
 
-            var pem = ReadPem(additional.PublicKeyPem, additional.PublicKeyPath, $"Jwt:AdditionalPublicKeys:{additional.KeyId}");
-            var (key, alg) = LoadPublic(pem, additional.KeyId);
+            var pem = ReadPem(additional.PublicKeyPem, additional.PublicKeyPath, $"Jwt:AdditionalPublicKeys:{additional.KeyId}", culture);
+            var (key, alg) = LoadPublic(pem, additional.KeyId, culture);
             validation.Add(key);
             jwks.Add(ToJwk(key, alg));
         }
@@ -54,7 +57,7 @@ public sealed class SigningKeyStore
         return new SigningKeyStore(new SigningCredentials(signingKey, algorithm), validation, jwks);
     }
 
-    private static string ReadPem(string? inline, string? path, string name)
+    private static string ReadPem(string? inline, string? path, string name, CultureInfo culture)
     {
         if (!string.IsNullOrWhiteSpace(inline))
         {
@@ -63,25 +66,25 @@ public sealed class SigningKeyStore
 
         if (string.IsNullOrWhiteSpace(path))
         {
-            throw new InvalidOperationException($"{name} needs a PEM file path or an inline PEM value.");
+            throw Error(culture, nameof(InfrastructureMessages.SigningKeyPemRequired), name);
         }
 
         if (!File.Exists(path))
         {
-            throw new InvalidOperationException($"{name}: the configured key file does not exist.");
+            throw Error(culture, nameof(InfrastructureMessages.SigningKeyFileMissing), name);
         }
 
         return File.ReadAllText(path);
     }
 
-    private static (SecurityKey Signing, SecurityKey Public, string Algorithm) LoadPrivate(string pem, string keyId)
+    private static (SecurityKey Signing, SecurityKey Public, string Algorithm) LoadPrivate(string pem, string keyId, CultureInfo culture)
     {
         var label = PemLabel(pem);
         if (label is "RSA PRIVATE KEY" || (label is "PRIVATE KEY" && TryImportRsa(pem, out _)))
         {
             var rsa = RSA.Create();
             rsa.ImportFromPem(pem);
-            EnsureRsaSize(rsa);
+            EnsureRsaSize(rsa, culture);
             var publicRsa = RSA.Create(rsa.ExportParameters(false));
             return (new RsaSecurityKey(rsa) { KeyId = keyId }, new RsaSecurityKey(publicRsa) { KeyId = keyId }, SecurityAlgorithms.RsaSha256);
         }
@@ -96,27 +99,27 @@ public sealed class SigningKeyStore
             catch (CryptographicException)
             {
                 ecdsa.Dispose();
-                throw new InvalidOperationException("Jwt:SigningKey is not a supported RSA or EC private key.");
+                throw Error(culture, nameof(InfrastructureMessages.SigningKeyUnsupported));
             }
 
-            EnsureP256(ecdsa);
+            EnsureP256(ecdsa, culture);
             var publicEcdsa = ECDsa.Create(ecdsa.ExportParameters(false));
             return (new ECDsaSecurityKey(ecdsa) { KeyId = keyId }, new ECDsaSecurityKey(publicEcdsa) { KeyId = keyId }, SecurityAlgorithms.EcdsaSha256);
         }
 
-        throw new InvalidOperationException("Jwt:SigningKey must be a PEM encoded private key.");
+        throw Error(culture, nameof(InfrastructureMessages.SigningKeyNotPem));
     }
 
-    private static (SecurityKey Key, string Algorithm) LoadPublic(string pem, string keyId)
+    private static (SecurityKey Key, string Algorithm) LoadPublic(string pem, string keyId, CultureInfo culture)
     {
         if (PemLabel(pem) is not ("PUBLIC KEY" or "RSA PUBLIC KEY"))
         {
-            throw new InvalidOperationException($"The additional key {keyId} must be a PEM encoded public key.");
+            throw Error(culture, nameof(InfrastructureMessages.AdditionalKeyNotPublic), keyId);
         }
 
         if (TryImportRsa(pem, out var rsa))
         {
-            EnsureRsaSize(rsa!);
+            EnsureRsaSize(rsa!, culture);
             return (new RsaSecurityKey(rsa) { KeyId = keyId }, SecurityAlgorithms.RsaSha256);
         }
 
@@ -128,10 +131,10 @@ public sealed class SigningKeyStore
         catch (CryptographicException)
         {
             ecdsa.Dispose();
-            throw new InvalidOperationException($"The additional key {keyId} is not a supported RSA or EC public key.");
+            throw Error(culture, nameof(InfrastructureMessages.AdditionalKeyUnsupported), keyId);
         }
 
-        EnsureP256(ecdsa);
+        EnsureP256(ecdsa, culture);
         return (new ECDsaSecurityKey(ecdsa) { KeyId = keyId }, SecurityAlgorithms.EcdsaSha256);
     }
 
@@ -164,22 +167,25 @@ public sealed class SigningKeyStore
         }
     }
 
-    private static void EnsureRsaSize(RSA rsa)
+    private static void EnsureRsaSize(RSA rsa, CultureInfo culture)
     {
         if (rsa.KeySize < 2048)
         {
-            throw new InvalidOperationException("RSA signing keys must have at least 2048 bits.");
+            throw Error(culture, nameof(InfrastructureMessages.RsaKeyTooSmall));
         }
     }
 
-    private static void EnsureP256(ECDsa ecdsa)
+    private static void EnsureP256(ECDsa ecdsa, CultureInfo culture)
     {
         var curve = ecdsa.ExportParameters(false).Curve;
         if (curve.Oid?.Value != ECCurve.NamedCurves.nistP256.Oid.Value)
         {
-            throw new InvalidOperationException("EC signing keys must use the P-256 curve (ES256).");
+            throw Error(culture, nameof(InfrastructureMessages.EcKeyCurve));
         }
     }
+
+    private static InvalidOperationException Error(CultureInfo culture, string name, params object?[] arguments) =>
+        new(string.Format(culture, InfrastructureMessages.ResourceManager.GetString(name, culture)!, arguments));
 
     private static Dictionary<string, string> ToJwk(SecurityKey key, string algorithm)
     {

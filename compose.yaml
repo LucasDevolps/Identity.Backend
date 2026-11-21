@@ -100,7 +100,15 @@ services:
       ReverseProxy__KnownProxies__1: ${EDGE_SUBNET_PREFIX:-10.89.240}.11
       ServiceClients__Clients__0__Id: sample-consumer
       ServiceClients__Clients__0__SecretSha256: ${SAMPLE_CLIENT_SECRET_SHA256:?SAMPLE_CLIENT_SECRET_SHA256 is required}
-      RateLimiting__RedisFailureMode: ${RATE_LIMIT_REDIS_FAILURE_MODE:-LocalFallback}
+      RateLimiting__RedisFailureMode: ${RATE_LIMIT_REDIS_FAILURE_MODE:-FailClosed}
+      RateLimiting__PartitionKey: ${RATE_LIMIT_PARTITION_KEY:?RATE_LIMIT_PARTITION_KEY is required}
+      Turnstile__Enabled: "true"
+      Turnstile__SecretKeyPath: /run/secrets/turnstile_secret_key
+      Turnstile__AllowTestKeys: ${TURNSTILE_ALLOW_TEST_KEYS:-false}
+      Turnstile__ExpectedAction: ${TURNSTILE_EXPECTED_ACTION:-login}
+      Turnstile__ExpectedHostnames__0: ${TURNSTILE_EXPECTED_HOSTNAME:?TURNSTILE_EXPECTED_HOSTNAME is required}
+      Turnstile__SiteverifyUrl: ${TURNSTILE_SITEVERIFY_URL:-https://challenges.cloudflare.com/turnstile/v0/siteverify}
+      Turnstile__TimeoutSeconds: ${TURNSTILE_TIMEOUT_SECONDS:-5}
       DataProtection__RequireCertificate: "true"
       DataProtection__CertificatePath: /run/secrets/dataprotection_certificate
       DataProtection__CertificatePassword: ${DATA_PROTECTION_CERT_PASSWORD:?DATA_PROTECTION_CERT_PASSWORD is required}
@@ -109,6 +117,7 @@ services:
     secrets:
       - jwt_signing_key
       - dataprotection_certificate
+      - turnstile_secret_key
     networks:
       - backend
       - edge
@@ -184,6 +193,8 @@ services:
       IdentityProvider__SessionValidationUrl: http://identity-api:8081/internal/sessions/validate
       IdentityProvider__ClientId: sample-consumer
       IdentityProvider__ClientSecret: ${SAMPLE_CLIENT_SECRET:?SAMPLE_CLIENT_SECRET is required}
+      Demo__TurnstileSiteKey: ${TURNSTILE_SITE_KEY:?TURNSTILE_SITE_KEY is required}
+      Demo__TurnstileAction: ${TURNSTILE_EXPECTED_ACTION:-login}
     ports:
       - "127.0.0.1:${SAMPLE_CONSUMER_PORT:-8090}:8080"
     networks:
@@ -210,6 +221,8 @@ secrets:
     file: ${JWT_SIGNING_KEY_FILE:-./secrets/jwt-signing-key.pem}
   dataprotection_certificate:
     file: ${DATA_PROTECTION_CERT_FILE:-./secrets/dataprotection.pfx}
+  turnstile_secret_key:
+    file: ${TURNSTILE_SECRET_KEY_FILE:-./secrets/turnstile-secret-key}
 
 volumes:
   sqlserver-data:

@@ -5,5 +5,10 @@
 
 https://localhost:8443 {
 	tls internal
-	reverse_proxy identity-api:8080
+	handle_path /sample/* {
+		reverse_proxy sample-consumer:8080
+	}
+	handle {
+		reverse_proxy identity-api:8080
+	}
 }

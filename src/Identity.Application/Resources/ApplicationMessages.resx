@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="EmailResetSubject" xml:space="preserve">
+    <value>{0}: redefinição de senha</value>
+  </data>
+  <data name="EmailResetBody" xml:space="preserve">
+    <value>Recebemos um pedido para redefinir a sua senha.
+
+Abra o link abaixo em até {1} minutos:
+{0}
+
+Se você não fez o pedido, ignore esta mensagem. A sua senha atual continua valendo.</value>
+  </data>
+  <data name="EmailActivationSubject" xml:space="preserve">
+    <value>{0}: ative a sua conta</value>
+  </data>
+  <data name="EmailActivationBody" xml:space="preserve">
+    <value>Uma conta foi criada para você.
+
+Defina a sua senha pelo link abaixo em até {1} horas:
+{0}
+
+Se você não esperava esta mensagem, ignore-a.</value>
+  </data>
+  <data name="EmailPasswordChangedSubject" xml:space="preserve">
+    <value>{0}: senha alterada</value>
+  </data>
+  <data name="EmailPasswordChangedBody" xml:space="preserve">
+    <value>A senha da sua conta foi alterada e todas as sessões foram encerradas.
+
+Se não foi você, solicite a redefinição de senha imediatamente e procure o administrador.</value>
+  </data>
+</root>
