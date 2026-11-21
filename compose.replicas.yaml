@@ -1,0 +1,23 @@
+services:
+  identity-api-2:
+    extends:
+      file: compose.yaml
+      service: identity-api
+    build: !reset null
+    depends_on:
+      migrator:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+
+  proxy:
+    ports:
+      - "127.0.0.1:${HTTPS_PORT_REPLICA_1:-8444}:8444"
+      - "127.0.0.1:${HTTPS_PORT_REPLICA_2:-8445}:8445"
+    volumes:
+      - ./deploy/caddy/Caddyfile.replicas:/etc/caddy/Caddyfile:ro
+    depends_on:
+      identity-api-2:
+        condition: service_healthy

@@ -22,6 +22,6 @@
     <value>IdentityProvider settings are incomplete.</value>
   </data>
   <data name="DemoSettingsIncomplete" xml:space="preserve">
-    <value>Demo settings are incomplete.</value>
+    <value>The sample login page needs Demo:TurnstileSiteKey.</value>
   </data>
 </root>

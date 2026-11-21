@@ -4,6 +4,7 @@ import base64
 import hashlib
 import hmac
 import json
+import os
 import re
 import ssl
 import struct
@@ -17,6 +18,7 @@ import urllib.request
 PASSWORD_ADMIN = "Admin smoke passphrase 2026"
 PASSWORD_USER = "User smoke passphrase 2026"
 PASSWORD_RESET = "Reset smoke passphrase 2026"
+PASSWORD_RESET_EN = "English reset passphrase 2026"
 
 
 class Client:
@@ -100,6 +102,10 @@ def mail_token(mailpit, address, subject_fragment, seen):
     expect(False, f"e-mail '{subject_fragment}' delivered to {address}")
 
 
+def login(client, email, password, token, headers=None):
+    return client.request("POST", "/api/auth/login", {"email": email, "password": password, "turnstileToken": token}, csrf=True, headers=headers)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--base", default="https://localhost:8443")
@@ -107,7 +113,10 @@ def main():
     parser.add_argument("--consumer", default="http://127.0.0.1:8090")
     parser.add_argument("--cafile", required=True)
     parser.add_argument("--admin-email", default=f"admin-{int(time.time())}@cliente-exemplo.invalid")
+    parser.add_argument("--turnstile-token", default="XXXX.DUMMY.TOKEN.XXXX")
+    parser.add_argument("--state-file")
     args = parser.parse_args()
+    token = args.turnstile_token
     context = ssl.create_default_context(cafile=args.cafile)
     seen = set()
 
@@ -128,8 +137,10 @@ def main():
     expect(status == 204, "administrator defined the password through the activation link")
 
     admin = Client(args.base, context)
-    status, payload, _ = admin.request("POST", "/api/auth/login", {"email": args.admin_email, "password": PASSWORD_ADMIN}, csrf=True)
-    expect(status == 200 and payload["status"] == "mfa_enrollment_required", "administrator login requires MFA enrollment")
+    status, problem, _ = admin.request("POST", "/api/auth/login", {"email": args.admin_email, "password": PASSWORD_ADMIN}, csrf=True)
+    expect(status == 400 and problem["code"] == "invalid_request" and problem["fieldErrors"][0]["field"] == "turnstileToken", "login without a Turnstile token is a validation error")
+    status, payload, _ = login(admin, args.admin_email, PASSWORD_ADMIN, token)
+    expect(status == 200 and payload["status"] == "mfa_enrollment_required", "administrator login with a valid Turnstile token requires MFA enrollment")
     mfa_token = payload["mfaToken"]
     status, enrollment, _ = admin.request("POST", "/api/auth/login/mfa/enrollment", {"mfaToken": mfa_token}, csrf=True)
     expect(status == 200 and enrollment["otpauthUri"].startswith("otpauth://totp/"), "TOTP enrollment secret issued")
@@ -145,7 +156,7 @@ def main():
     expect(status == 204, "user activated the account by e-mail")
 
     user = Client(args.base, context)
-    status, payload, _ = user.request("POST", "/api/auth/login", {"email": user_email, "password": PASSWORD_USER}, csrf=True)
+    status, payload, _ = login(user, user_email, PASSWORD_USER, token)
     expect(status == 200 and payload["status"] == "authenticated", "user login issued an access token")
     status, me, _ = user.request("GET", "/api/auth/me")
     expect(status == 200 and me["email"] == user_email, "/api/auth/me returns the current identity")
@@ -153,9 +164,18 @@ def main():
     status, _, _ = user.request("POST", "/api/auth/refresh", csrf=True, bearer=False)
     expect(status == 200 and user.cookies["__Host-identity-refresh"] != old_refresh, "refresh rotated the refresh token")
 
-    status, wrong, _ = anonymous.request("POST", "/api/auth/login", {"email": user_email, "password": "wrong password value"}, csrf=True)
-    status_unknown, unknown, _ = anonymous.request("POST", "/api/auth/login", {"email": "nobody@cliente-exemplo.invalid", "password": "wrong password value"}, csrf=True)
+    status, wrong, _ = login(anonymous, user_email, "wrong password value", token)
+    status_unknown, unknown, _ = login(anonymous, "nobody@cliente-exemplo.invalid", "wrong password value", token)
     expect(status == status_unknown == 401 and wrong["title"] == unknown["title"], "wrong password and unknown account are indistinguishable")
+
+    status_pt, problem_pt, headers_pt = anonymous.request("POST", "/api/auth/password/forgot", {"email": ""})
+    status_en, problem_en, headers_en = anonymous.request("POST", "/api/auth/password/forgot", {"email": ""}, headers={"Accept-Language": "en-US,en;q=0.9"})
+    status_fr, problem_fr, headers_fr = anonymous.request("POST", "/api/auth/password/forgot", {"email": ""}, headers={"Accept-Language": "fr-FR"})
+    expect(status_pt == status_en == 400 and problem_pt["code"] == problem_en["code"] == "invalid_request", "invalid request keeps the same status and code in both languages")
+    expect(problem_pt["title"] != problem_en["title"] and problem_pt["fieldErrors"][0]["message"] != problem_en["fieldErrors"][0]["message"],
+           f"messages differ: pt-BR '{problem_pt['title']}' / '{problem_pt['fieldErrors'][0]['message']}', en '{problem_en['title']}' / '{problem_en['fieldErrors'][0]['message']}'")
+    expect(headers_pt.get("Content-Language") == "pt-BR" and headers_en.get("Content-Language") == "en", "default culture is pt-BR and Accept-Language selects en")
+    expect(problem_fr["title"] == problem_pt["title"] and headers_fr.get("Content-Language") == "pt-BR", "unsupported language (fr-FR) falls back to pt-BR")
 
     if args.consumer:
         consumer = Client(args.consumer, None)
@@ -164,6 +184,15 @@ def main():
         expect(status == 200 and payload["subject"] == me["id"], "sample consumer validated the JWT locally")
         status, _, _ = consumer.request("POST", "/api/payments", {})
         expect(status == 200, "sample consumer confirmed the session for a sensitive operation")
+        page = urllib.request.urlopen(urllib.request.Request(args.base + "/sample/"), context=context, timeout=30)
+        html = page.read().decode()
+        expect(page.status == 200 and "turnstile/v0/api.js?render=explicit" in html and "frame-src https://challenges.cloudflare.com" in page.headers.get("Content-Security-Policy", ""), "sample login page with the Turnstile widget is served over HTTPS")
+        status, demo, _ = Client(args.base, context).request("GET", "/sample/demo-config", bearer=False)
+        expect(status == 200 and demo["turnstileSiteKey"] and demo["turnstileAction"] == "login", "sample page reads the public sitekey and action")
+        via_proxy = Client(args.base, context)
+        via_proxy.access_token = user.access_token
+        status, payload, _ = via_proxy.request("GET", "/sample/api/orders")
+        expect(status == 200 and payload["subject"] == me["id"], "sample consumer answers through the same HTTPS origin as the login page")
 
     revoked_token = user.access_token
     status, _, _ = user.request("POST", "/api/auth/logout-all", {})
@@ -180,15 +209,32 @@ def main():
     expect(status == 202, "forgot-password accepted with a generic answer")
     status, _, _ = anonymous.request("POST", "/api/auth/password/reset", {"token": mail_token(args.mailpit, user_email, "redefinição", seen), "newPassword": PASSWORD_RESET})
     expect(status == 204, "password reset by e-mail link")
-    status, payload, _ = Client(args.base, context).request("POST", "/api/auth/login", {"email": user_email, "password": PASSWORD_RESET}, csrf=True)
+    reset_session = Client(args.base, context)
+    status, payload, _ = login(reset_session, user_email, PASSWORD_RESET, token)
     expect(status == 200, "login with the new password")
+    revoked_refresh = reset_session.cookies["__Host-identity-refresh"]
+    status, _, _ = reset_session.request("POST", "/api/auth/logout", csrf=True, bearer=False)
+    expect(status == 204 and "__Host-identity-refresh" not in reset_session.cookies, "logout cleared the refresh cookie")
+    reset_session.cookies["__Host-identity-refresh"] = revoked_refresh
+    status, _, _ = reset_session.request("POST", "/api/auth/refresh", csrf=True, bearer=False)
+    expect(status == 401, "the refresh token of the logged-out session is refused")
+
+    status, _, _ = anonymous.request("POST", "/api/auth/password/forgot", {"email": user_email}, headers={"Accept-Language": "en"})
+    expect(status == 202, "forgot-password requested in English")
+    english_token = mail_token(args.mailpit, user_email, "password reset", seen)
+    status, _, _ = anonymous.request("POST", "/api/auth/password/reset", {"token": english_token, "newPassword": PASSWORD_RESET_EN})
+    expect(status == 204, "the English reset e-mail (subject 'password reset') carried a working link")
 
     wait_for_next_step()
     admin_again = Client(args.base, context)
-    status, payload, _ = admin_again.request("POST", "/api/auth/login", {"email": args.admin_email, "password": PASSWORD_ADMIN}, csrf=True)
+    status, payload, _ = login(admin_again, args.admin_email, PASSWORD_ADMIN, token)
     expect(payload["status"] == "mfa_required", "administrator login now asks for the TOTP code")
     status, _, _ = admin_again.request("POST", "/api/auth/login/mfa", {"mfaToken": payload["mfaToken"], "code": totp(secret)}, csrf=True)
     expect(status == 200, "administrator signed in with TOTP")
+    if args.state_file:
+        descriptor = os.open(args.state_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            json.dump({"admin_email": args.admin_email, "admin_password": PASSWORD_ADMIN, "totp_secret": secret, "user_email": user_email, "user_password": PASSWORD_RESET_EN}, handle)
     print("SMOKE TEST PASSED")
 
 

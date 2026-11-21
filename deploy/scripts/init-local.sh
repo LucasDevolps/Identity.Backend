@@ -25,8 +25,27 @@ PY
   fi
 }
 
+ensure_value() {
+  local key="$1" value="$2"
+  if ! grep -q "^${key}=" .env; then
+    printf '%s=%s
+' "$key" "$value" >> .env
+    echo "Added ${key} to the existing .env."
+  fi
+}
+
 if [[ -f .env ]]; then
   echo ".env already exists; keeping the current values."
+  ensure_value RATE_LIMIT_PARTITION_KEY "$(openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | head -c 48)"
+  if grep -q '^RATE_LIMIT_REDIS_FAILURE_MODE=LocalFallback$' .env; then
+    set_value RATE_LIMIT_REDIS_FAILURE_MODE FailClosed
+    echo "RATE_LIMIT_REDIS_FAILURE_MODE=LocalFallback is no longer supported; switched to FailClosed."
+  fi
+  while IFS= read -r line; do
+    case "$line" in
+      TURNSTILE_*=*|HTTPS_PORT_REPLICA_*=*) ensure_value "${line%%=*}" "${line#*=}" ;;
+    esac
+  done < .env.example
 else
   cp .env.example .env
   set_value SQL_SA_PASSWORD "$(random_secret)"
@@ -34,6 +53,7 @@ else
   set_value SQL_APP_PASSWORD "$(random_secret)"
   set_value REDIS_PASSWORD "$(random_secret)"
   set_value DATA_PROTECTION_CERT_PASSWORD "$(random_secret)"
+  set_value RATE_LIMIT_PARTITION_KEY "$(openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | head -c 48)"
   client_secret="$(openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | head -c 40)"
   set_value SAMPLE_CLIENT_SECRET "$client_secret"
   set_value SAMPLE_CLIENT_SECRET_SHA256 "$(printf '%s' "$client_secret" | sha256sum | cut -d' ' -f1)"
@@ -59,5 +79,10 @@ if [[ ! -f secrets/dataprotection.pfx ]]; then
   echo "Generated the Data Protection certificate in secrets/dataprotection.pfx."
 fi
 
-chmod 644 secrets/jwt-signing-key.pem secrets/dataprotection.pfx
+if [[ ! -f secrets/turnstile-secret-key ]]; then
+  printf '%s' "1x0000000000000000000000000000000AA" > secrets/turnstile-secret-key
+  echo "Wrote the Cloudflare Turnstile test secret (always passes) to secrets/turnstile-secret-key."
+fi
+
+chmod 644 secrets/jwt-signing-key.pem secrets/dataprotection.pfx secrets/turnstile-secret-key
 echo "Done. Start the stack with: docker compose up -d --build"
