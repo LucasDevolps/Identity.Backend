@@ -1,3 +1,4 @@
+using Identity.Domain.Resources;
 using System.Diagnostics.CodeAnalysis;
 
 namespace Identity.Domain.Users;
@@ -49,7 +50,7 @@ public sealed record EmailAddress
     }
 
     public static EmailAddress Create(string? input) =>
-        TryCreate(input, out var email) ? email : throw new DomainException("invalid_email", "The e-mail address is not valid.");
+        TryCreate(input, out var email) ? email : throw new DomainException("invalid_email", DomainMessages.EmailInvalid);
 
     public static string Normalize(string input) => input.Trim().ToUpperInvariant();
 

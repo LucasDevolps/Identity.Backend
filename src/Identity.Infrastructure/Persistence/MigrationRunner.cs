@@ -1,17 +1,15 @@
 using System.Data;
+using Identity.Application.Localization;
+using Identity.Infrastructure.Resources;
 using Microsoft.Data.SqlClient;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace Identity.Infrastructure.Persistence;
 
-public sealed record MigrationSettings(TimeSpan WaitTimeout, TimeSpan LockTimeout, string? TargetMigration = null);
-
-public sealed record MigrationReport(IReadOnlyList<string> Applied, IReadOnlyList<string> AlreadyApplied);
-
-public sealed class MigrationRunner(ILogger<MigrationRunner> logger)
+public sealed class MigrationRunner(OperatorLocale locale, ILogger<MigrationRunner> logger)
 {
     public const string LockResource = "identity:migrations";
     public const string RuntimeRole = "identity_runtime_role";
@@ -49,7 +47,7 @@ public sealed class MigrationRunner(ILogger<MigrationRunner> logger)
                 var targetIndex = all.FindIndex(m => m.EndsWith(settings.TargetMigration, StringComparison.Ordinal));
                 if (targetIndex < 0)
                 {
-                    throw new InvalidOperationException("The requested target migration does not exist.");
+                    throw new InvalidOperationException(locale.Text(InfrastructureMessages.ResourceManager, nameof(InfrastructureMessages.MigrationTargetMissing)));
                 }
 
                 pending = pending.Where(m => all.IndexOf(m) <= targetIndex).ToList();
@@ -61,15 +59,15 @@ public sealed class MigrationRunner(ILogger<MigrationRunner> logger)
                 var remaining = await db.Database.GetPendingMigrationsAsync(cancellationToken);
                 if (remaining.Any())
                 {
-                    throw new InvalidOperationException("Migrations are still pending after the migration run.");
+                    throw new InvalidOperationException(locale.Text(InfrastructureMessages.ResourceManager, nameof(InfrastructureMessages.MigrationsStillPending)));
                 }
             }
 
             await db.Database.ExecuteSqlRawAsync(RuntimePermissionsSql, cancellationToken);
-            logger.LogInformation("Database migration finished. Applied {AppliedCount} migration(s); {AlreadyCount} were already applied.", pending.Count, already.Count);
+            logger.LogOperator(locale, LogLevel.Information, InfrastructureMessages.ResourceManager, nameof(InfrastructureMessages.LogMigrationFinished), pending.Count, already.Count);
             foreach (var migration in pending)
             {
-                logger.LogInformation("Applied migration {Migration}.", migration);
+                logger.LogOperator(locale, LogLevel.Information, InfrastructureMessages.ResourceManager, nameof(InfrastructureMessages.LogMigrationApplied), migration);
             }
 
             return new MigrationReport(pending, already);
@@ -96,7 +94,7 @@ public sealed class MigrationRunner(ILogger<MigrationRunner> logger)
             catch (SqlException exception) when (DateTimeOffset.UtcNow < deadline)
             {
                 await connection.DisposeAsync();
-                logger.LogWarning("SQL Server is not ready yet (attempt {Attempt}, error {ErrorNumber}). Retrying.", attempt, exception.Number);
+                logger.LogOperator(locale, LogLevel.Warning, InfrastructureMessages.ResourceManager, nameof(InfrastructureMessages.LogSqlNotReady), attempt, exception.Number);
                 await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken);
             }
             catch
@@ -107,7 +105,7 @@ public sealed class MigrationRunner(ILogger<MigrationRunner> logger)
         }
     }
 
-    private static async Task AcquireLockAsync(SqlConnection connection, TimeSpan timeout, CancellationToken cancellationToken)
+    private async Task AcquireLockAsync(SqlConnection connection, TimeSpan timeout, CancellationToken cancellationToken)
     {
         await using var command = connection.CreateCommand();
         command.CommandText = "sp_getapplock";
@@ -122,7 +120,7 @@ public sealed class MigrationRunner(ILogger<MigrationRunner> logger)
         await command.ExecuteNonQueryAsync(cancellationToken);
         if ((int)result.Value < 0)
         {
-            throw new TimeoutException("Another migration run holds the migration lock.");
+            throw new TimeoutException(locale.Text(InfrastructureMessages.ResourceManager, nameof(InfrastructureMessages.MigrationLockHeld)));
         }
     }
 

@@ -9,7 +9,10 @@ Toda configuração vem de `appsettings.json` (sem segredos), variáveis de ambi
 | `Deployment__Id` | `cliente-exemplo` | `^[a-z0-9][a-z0-9-]{1,39}$`. Separa chaves do Data Protection e contadores do Redis por implantação. |
 | `ConnectionStrings__Identity` | `Server=sql;Database=IdentityCliente;User ID=identity_app;Password=…;Encrypt=True` | Credencial de **runtime** (só DML). |
 | `ConnectionStrings__Migrations` | idem com `identity_migrator` | Usada só pelo comando `migrate`. |
-| `ConnectionStrings__Redis` | `redis:6379,password=…,abortConnect=false` | Obrigatória em `Production`. |
+| `ConnectionStrings__Redis` | `redis:6379,password=…,abortConnect=false` | Obrigatória sempre que o rate limit ou o Turnstile estiverem ligados (padrão). |
+| `RateLimiting__PartitionKey` | 48 caracteres aleatórios | Obrigatória em `Production` (mínimo 32). Chave do HMAC das partições do rate limit; igual em todas as réplicas da implantação. |
+| `Turnstile__SecretKeyPath` (ou `Turnstile__SecretKey`) | `/run/secrets/turnstile_secret_key` | Chave secreta do widget Turnstile. Veja [turnstile.md](turnstile.md#configuração). |
+| `Turnstile__ExpectedHostnames__0..n`, `Turnstile__ExpectedAction` | `app.cliente.example`, `login` | Obrigatórios em `Production` com chave real. |
 | `Jwt__Issuer` | `https://auth.cliente.example` | URI absoluta, igual ao que os consumidores validam. |
 | `Jwt__Audiences__0..n` | `https://api.cliente.example` | O token carrega todas as audiences configuradas. |
 | `Jwt__SigningKey__KeyId` | `2026-11-a` | Vai no cabeçalho `kid`. |
@@ -43,8 +46,12 @@ Toda configuração vem de `appsettings.json` (sem segredos), variáveis de ambi
 | `ServiceClients__Clients__N__Id` / `__SecretSha256` | — | Clientes de serviço da consulta de sessão (hash SHA-256 hex do segredo). |
 | `InternalEndpoints__RequiredHost` | `*:8081` | Rotas `/internal` só respondem na porta interna. |
 | `RateLimiting__Enabled` | `true` | |
-| `RateLimiting__RedisFailureMode` | `LocalFallback` | `LocalFallback`, `FailClosed` ou `FailOpen`. |
+| `RateLimiting__RedisFailureMode` | `FailClosed` | Modo padrão das políticas quando o Redis está indisponível: `FailClosed` (`503`) ou `FailOpen` (sem limite). `LocalFallback` foi removido e impede a inicialização. |
 | `RateLimiting__Policies__<nome>__PermitLimit` / `__WindowSeconds` | ver abaixo | Políticas: `login` 10/60 s, `mfa` 10/60 s, `refresh` 60/60 s, `password-forgot` 5/900 s, `password-reset` 10/900 s, `password-change` 5/900 s (por usuário). |
+| `RateLimiting__Policies__<nome>__RedisFailureMode` | `refresh`: `FailOpen`; demais: o modo padrão | `login` é sempre `FailClosed` (`FailOpen` impede a inicialização). |
+| `Turnstile__Enabled` | `true` | Obrigatório em `Production`. |
+| `Turnstile__TimeoutSeconds` / `__SiteverifyUrl` / `__AllowTestKeys` | `5` / URL oficial / `false` | `AllowTestKeys=true` só na stack local com as chaves de teste da Cloudflare. |
+| `Localization__DefaultCulture` | `pt-BR` | Cultura padrão das respostas, da CLI e dos logs (`pt-BR` ou `en`). Veja [localization.md](localization.md). |
 | `DataProtection__CertificatePath` / `__CertificatePassword` | — | PFX que cifra as chaves do Data Protection no banco. |
 | `DataProtection__RequireCertificate` | `false` | Use `true` fora de desenvolvimento. |
 | `OpenApi__Enabled` | `false` | Publica `/openapi/v1.json`. |

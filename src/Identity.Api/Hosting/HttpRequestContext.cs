@@ -1,12 +1,13 @@
 using System.Diagnostics;
 using System.Net;
-using System.Security.Claims;
 using Identity.Application.Abstractions;
-using Identity.Infrastructure.Security;
+using Identity.Application.Localization;
+using Microsoft.AspNetCore.Localization;
+using Microsoft.Extensions.Options;
 
 namespace Identity.Api.Hosting;
 
-public sealed class HttpRequestContext(IHttpContextAccessor accessor) : IRequestContext
+public sealed class HttpRequestContext(IHttpContextAccessor accessor, IOptions<LocalizationOptions> localization) : IRequestContext
 {
     public string? IpAddress => accessor.HttpContext?.Connection.RemoteIpAddress is { } ip ? Normalize(ip).ToString() : null;
 
@@ -14,14 +15,10 @@ public sealed class HttpRequestContext(IHttpContextAccessor accessor) : IRequest
 
     public string? UserAgent => accessor.HttpContext?.Request.Headers.UserAgent.ToString() is { Length: > 0 } agent ? agent : null;
 
+    public string Culture =>
+        SupportedCultures.TryResolve(accessor.HttpContext?.Features.Get<IRequestCultureFeature>()?.RequestCulture.UICulture.Name, out var culture)
+            ? culture.Name
+            : SupportedCultures.ResolveOrDefault(localization.Value.DefaultCulture).Name;
+
     public static IPAddress Normalize(IPAddress address) => address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address;
-}
-
-public static class PrincipalExtensions
-{
-    public static bool TryGetUserId(this ClaimsPrincipal principal, out Guid userId) =>
-        Guid.TryParse(principal.FindFirstValue(IdentityClaims.Subject), out userId);
-
-    public static Guid? SessionId(this ClaimsPrincipal principal) =>
-        Guid.TryParse(principal.FindFirstValue(IdentityClaims.SessionId), out var id) ? id : null;
 }

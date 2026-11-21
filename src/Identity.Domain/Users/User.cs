@@ -1,3 +1,6 @@
+using System.Globalization;
+using Identity.Domain.Resources;
+
 namespace Identity.Domain.Users;
 
 public sealed class User
@@ -65,7 +68,7 @@ public sealed class User
         var name = displayName?.Trim() ?? string.Empty;
         if (name.Length is 0 or > DisplayNameMaxLength)
         {
-            throw new DomainException("invalid_display_name", $"The display name must have between 1 and {DisplayNameMaxLength} characters.");
+            throw new DomainException("invalid_display_name", string.Format(CultureInfo.CurrentCulture, DomainMessages.DisplayNameLength, DisplayNameMaxLength));
         }
 
         return new User
@@ -165,7 +168,7 @@ public sealed class User
         ArgumentException.ThrowIfNullOrWhiteSpace(protectedSecret);
         if (MfaEnabled)
         {
-            throw new DomainException("mfa_already_enabled", "Multi-factor authentication is already enabled.");
+            throw new DomainException("mfa_already_enabled", DomainMessages.MfaAlreadyEnabled);
         }
 
         PendingTotpSecretProtected = protectedSecret;
@@ -175,7 +178,7 @@ public sealed class User
     {
         if (PendingTotpSecretProtected is null)
         {
-            throw new DomainException("mfa_enrollment_not_started", "There is no pending authenticator enrollment.");
+            throw new DomainException("mfa_enrollment_not_started", DomainMessages.MfaEnrollmentNotStarted);
         }
 
         TotpSecretProtected = PendingTotpSecretProtected;
@@ -214,7 +217,7 @@ public sealed class User
         var codes = recoveryCodes.ToList();
         if (codes.Count == 0 || codes.Any(c => c.UserId != Id))
         {
-            throw new DomainException("invalid_recovery_codes", "Recovery codes must belong to the user.");
+            throw new DomainException("invalid_recovery_codes", DomainMessages.RecoveryCodesOwnership);
         }
 
         _recoveryCodes.Clear();

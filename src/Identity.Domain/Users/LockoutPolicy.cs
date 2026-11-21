@@ -1,3 +1,5 @@
+using Identity.Domain.Resources;
+
 namespace Identity.Domain.Users;
 
 public sealed record LockoutPolicy(int MaxFailedAttempts, TimeSpan FailureWindow, TimeSpan LockoutDuration)
@@ -6,12 +8,12 @@ public sealed record LockoutPolicy(int MaxFailedAttempts, TimeSpan FailureWindow
     {
         if (maxFailedAttempts < 1)
         {
-            throw new DomainException("invalid_lockout_policy", "At least one failed attempt must be allowed.");
+            throw new DomainException("invalid_lockout_policy", DomainMessages.LockoutAttemptsMinimum);
         }
 
         if (failureWindow <= TimeSpan.Zero || lockoutDuration <= TimeSpan.Zero)
         {
-            throw new DomainException("invalid_lockout_policy", "Lockout windows must be positive.");
+            throw new DomainException("invalid_lockout_policy", DomainMessages.LockoutWindowsPositive);
         }
 
         return new LockoutPolicy(maxFailedAttempts, failureWindow, lockoutDuration);

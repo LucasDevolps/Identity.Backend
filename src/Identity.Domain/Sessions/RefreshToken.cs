@@ -1,3 +1,5 @@
+using Identity.Domain.Resources;
+
 namespace Identity.Domain.Sessions;
 
 public sealed class RefreshToken
@@ -22,7 +24,7 @@ public sealed class RefreshToken
     {
         if (tokenHash.Length != 32)
         {
-            throw new DomainException("invalid_refresh_token", "Refresh tokens are stored as SHA-256 hashes.");
+            throw new DomainException("invalid_refresh_token", DomainMessages.RefreshTokenHash);
         }
 
         return new RefreshToken

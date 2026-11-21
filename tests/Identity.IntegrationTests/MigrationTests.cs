@@ -1,4 +1,5 @@
 using System.Net;
+using Identity.Application.Localization;
 using Identity.Api.Cli;
 using Identity.Application.Abstractions;
 using Identity.Infrastructure.Persistence;
@@ -18,7 +19,7 @@ public sealed class MigrationTests(SqlServerFixture sql)
     public async Task Empty_database_receives_every_migration_and_second_run_is_a_no_op()
     {
         var connection = await sql.CreateDatabaseAsync("empty", migrate: false);
-        var runner = new MigrationRunner(NullLogger<MigrationRunner>.Instance);
+        var runner = new MigrationRunner(OperatorLocale.FromName(null), NullLogger<MigrationRunner>.Instance);
 
         var first = await runner.RunAsync(connection, Settings, CancellationToken.None);
         var second = await runner.RunAsync(connection, Settings, CancellationToken.None);
@@ -36,7 +37,7 @@ public sealed class MigrationTests(SqlServerFixture sql)
         var connection = await sql.CreateDatabaseAsync("concurrent", migrate: false);
 
         var reports = await Task.WhenAll(Enumerable.Range(0, 3).Select(_ =>
-            new MigrationRunner(NullLogger<MigrationRunner>.Instance).RunAsync(connection, Settings, CancellationToken.None)));
+            new MigrationRunner(OperatorLocale.FromName(null), NullLogger<MigrationRunner>.Instance).RunAsync(connection, Settings, CancellationToken.None)));
 
         Assert.Equal(2, reports.Sum(r => r.Applied.Count));
         Assert.Equal(2, await ScalarAsync<int>(connection, "SELECT COUNT(*) FROM auth.__EFMigrationsHistory"));
@@ -46,7 +47,7 @@ public sealed class MigrationTests(SqlServerFixture sql)
     public async Task Upgrade_from_the_previous_schema_preserves_existing_data()
     {
         var connection = await sql.CreateDatabaseAsync("upgrade", migrate: false, readCommittedSnapshot: false);
-        var runner = new MigrationRunner(NullLogger<MigrationRunner>.Instance);
+        var runner = new MigrationRunner(OperatorLocale.FromName(null), NullLogger<MigrationRunner>.Instance);
         var initial = await runner.RunAsync(connection, Settings with { TargetMigration = "InitialSchema" }, CancellationToken.None);
         Assert.Single(initial.Applied);
         Assert.Equal(0, await ScalarAsync<int>(connection, "SELECT COUNT(*) FROM sys.columns WHERE object_id = OBJECT_ID('auth.Sessions') AND name = 'UserAgent'"));
@@ -66,7 +67,7 @@ public sealed class MigrationTests(SqlServerFixture sql)
         Assert.Equal(1, await ScalarAsync<int>(connection, "SELECT COUNT(*) FROM auth.Users WHERE NormalizedEmail = 'LEGACY@EXAMPLE.COM'"));
         await using var factory = new IdentityApiFactory(connection);
         Assert.Equal(HttpStatusCode.OK, (await factory.CreateAuthClient().LoginAsync("legacy@example.com", TestUserBuilder.DefaultPassword)).StatusCode);
-        Assert.Contains(factory.Logs.Entries, e => e.Contains("READ_COMMITTED_SNAPSHOT is off", StringComparison.Ordinal));
+        Assert.Contains(factory.Logs.Entries, e => e.Contains("READ_COMMITTED_SNAPSHOT está desligado", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -74,7 +75,7 @@ public sealed class MigrationTests(SqlServerFixture sql)
     {
         var connection = await sql.CreateDatabaseAsync("target", migrate: false);
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            new MigrationRunner(NullLogger<MigrationRunner>.Instance).RunAsync(connection, Settings with { TargetMigration = "DoesNotExist" }, CancellationToken.None));
+            new MigrationRunner(OperatorLocale.FromName(null), NullLogger<MigrationRunner>.Instance).RunAsync(connection, Settings with { TargetMigration = "DoesNotExist" }, CancellationToken.None));
     }
 
     [Fact]
@@ -87,8 +88,8 @@ public sealed class MigrationTests(SqlServerFixture sql)
         Assert.Equal(0, await CommandLine.RunAsync([CommandLine.Migrate, $"--ConnectionStrings:Migrations={connection}"], first, CancellationToken.None));
         Assert.Equal(0, await CommandLine.RunAsync([CommandLine.Migrate, $"--ConnectionStrings:Migrations={connection}"], second, CancellationToken.None));
 
-        Assert.Contains("Applied 2 migration(s)", first.ToString(), StringComparison.Ordinal);
-        Assert.Contains("already up to date", second.ToString(), StringComparison.Ordinal);
+        Assert.Contains("2 migration(s) aplicada(s)", first.ToString(), StringComparison.Ordinal);
+        Assert.Contains("já está atualizado", second.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -100,7 +101,7 @@ public sealed class MigrationTests(SqlServerFixture sql)
         Assert.Equal(2, await CommandLine.RunAsync([CommandLine.Migrate], new StringWriter(), CancellationToken.None));
         Assert.Equal(1, await CommandLine.RunAsync(
             [CommandLine.Migrate, $"--ConnectionStrings:Migrations={unreachable}", "--Migrations:WaitTimeoutSeconds=1"], output, CancellationToken.None));
-        Assert.Contains("Migration failed", output.ToString(), StringComparison.Ordinal);
+        Assert.Contains("A migração falhou", output.ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain("Password=x", output.ToString(), StringComparison.Ordinal);
     }
 
@@ -141,7 +142,7 @@ public sealed class MigrationTests(SqlServerFixture sql)
         Assert.Equal(0, second.ExitCode);
         var migrator = LoginConnection(database, migratorLogin, migratorPassword);
         var runtime = LoginConnection(database, appLogin, appPassword);
-        var report = await new MigrationRunner(NullLogger<MigrationRunner>.Instance).RunAsync(migrator, Settings, CancellationToken.None);
+        var report = await new MigrationRunner(OperatorLocale.FromName(null), NullLogger<MigrationRunner>.Instance).RunAsync(migrator, Settings, CancellationToken.None);
         Assert.Equal(2, report.Applied.Count);
 
         await using var factory = new IdentityApiFactory(runtime);
@@ -156,7 +157,7 @@ public sealed class MigrationTests(SqlServerFixture sql)
         Assert.Equal(0, await ScalarAsync<int>(migrator, "SELECT IS_MEMBER('db_owner')"));
         Assert.Equal(0, await ScalarAsync<int>(runtime, "SELECT IS_MEMBER('db_owner')"));
         Assert.Equal(1, await ScalarAsync<int>(runtime, "SELECT CAST(is_read_committed_snapshot_on AS int) FROM sys.databases WHERE database_id = DB_ID()"));
-        Assert.DoesNotContain(factory.Logs.Entries, e => e.Contains("READ_COMMITTED_SNAPSHOT is off", StringComparison.Ordinal));
+        Assert.DoesNotContain(factory.Logs.Entries, e => e.Contains("READ_COMMITTED_SNAPSHOT está desligado", StringComparison.Ordinal));
     }
 
     private string LoginConnection(string database, string login, string password) =>

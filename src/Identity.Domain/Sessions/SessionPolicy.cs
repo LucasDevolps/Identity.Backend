@@ -1,3 +1,5 @@
+using Identity.Domain.Resources;
+
 namespace Identity.Domain.Sessions;
 
 public sealed record SessionPolicy(TimeSpan IdleTimeout, TimeSpan AbsoluteLifetime, TimeSpan RefreshReuseGrace)
@@ -6,17 +8,17 @@ public sealed record SessionPolicy(TimeSpan IdleTimeout, TimeSpan AbsoluteLifeti
     {
         if (idleTimeout <= TimeSpan.Zero || absoluteLifetime <= TimeSpan.Zero)
         {
-            throw new DomainException("invalid_session_policy", "Session lifetimes must be positive.");
+            throw new DomainException("invalid_session_policy", DomainMessages.SessionLifetimesPositive);
         }
 
         if (idleTimeout > absoluteLifetime)
         {
-            throw new DomainException("invalid_session_policy", "The idle timeout cannot exceed the absolute lifetime.");
+            throw new DomainException("invalid_session_policy", DomainMessages.SessionIdleExceedsAbsolute);
         }
 
         if (refreshReuseGrace < TimeSpan.Zero || refreshReuseGrace > TimeSpan.FromMinutes(2))
         {
-            throw new DomainException("invalid_session_policy", "The refresh reuse grace must be between zero and two minutes.");
+            throw new DomainException("invalid_session_policy", DomainMessages.SessionGraceRange);
         }
 
         return new SessionPolicy(idleTimeout, absoluteLifetime, refreshReuseGrace);

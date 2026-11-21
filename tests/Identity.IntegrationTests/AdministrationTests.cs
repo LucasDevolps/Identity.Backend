@@ -210,7 +210,29 @@ public sealed class AdministrationTests(SqlServerFixture sql)
 
         Assert.Equal(2, missingEmail);
         Assert.Equal(4, noSmtp);
-        Assert.Contains("could not be sent", output.ToString(), StringComparison.Ordinal);
+        Assert.Contains("Não foi possível enviar o e-mail de ativação", output.ToString(), StringComparison.Ordinal);
         Assert.Equal(3, invalid);
+    }
+
+    [Fact]
+    public async Task Bootstrap_writes_operator_messages_in_the_configured_culture_and_rejects_unknown_email_cultures()
+    {
+        var connection = await sql.CreateDatabaseAsync("bootstrapculture");
+        var unsupported = new StringWriter();
+        var english = new StringWriter();
+
+        var refused = await CommandLine.RunAsync(
+            [CommandLine.BootstrapAdmin, "--email", "ops@example.com", "--culture", "fr", $"--ConnectionStrings:Identity={connection}"],
+            unsupported,
+            CancellationToken.None);
+        var created = await CommandLine.RunAsync(
+            [CommandLine.BootstrapAdmin, "--email", "ops@example.com", "--culture", "en", "--print-link", "--Localization:DefaultCulture=en", $"--ConnectionStrings:Identity={connection}", "--PasswordReset:ResetLinkTemplate=https://app.test/r#token={token}"],
+            english,
+            CancellationToken.None);
+
+        Assert.Equal(2, refused);
+        Assert.Contains("Cultura não suportada: fr", unsupported.ToString(), StringComparison.Ordinal);
+        Assert.Equal(0, created);
+        Assert.Contains("created without a password", english.ToString(), StringComparison.Ordinal);
     }
 }

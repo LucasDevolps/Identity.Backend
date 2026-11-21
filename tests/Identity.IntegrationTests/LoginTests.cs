@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using Identity.Domain.Users;
 using Identity.Infrastructure.Persistence;
 using Identity.IntegrationTests.Infrastructure;
@@ -144,7 +143,7 @@ public sealed class LoginTests(SqlServerFixture sql)
         var factory = await FactoryAsync();
         var user = await factory.User().CreateAsync();
 
-        var response = await factory.CreateAuthClient().PostWithoutCsrfAsync("/api/auth/login", new { email = user.Email, password = user.Password });
+        var response = await factory.CreateAuthClient().PostWithoutCsrfAsync("/api/auth/login", new { email = user.Email, password = user.Password, turnstileToken = FakeSiteverify.Valid() });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal("csrf_invalid", (await AuthClient.JsonAsync(response)).GetProperty("code").GetString());
@@ -159,7 +158,7 @@ public sealed class LoginTests(SqlServerFixture sql)
         var (cookie, _) = await client.CsrfAsync();
         var (_, otherToken) = await client.CsrfAsync();
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/login") { Content = JsonContent.Create(new { email = user.Email, password = user.Password }) };
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/login") { Content = JsonContent.Create(new { email = user.Email, password = user.Password, turnstileToken = FakeSiteverify.Valid() }) };
         request.Headers.Add("Cookie", cookie);
         request.Headers.Add("X-CSRF-TOKEN", otherToken);
         var response = await client.Http.SendAsync(request);
